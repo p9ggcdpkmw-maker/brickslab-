@@ -1,1 +1,14 @@
-
+{
+  "id": "mini-ev",
+  "name": "Mini Ev",
+  "description": "4×4 tabanlı basit ev — 7 adımda inşa et",
+  "steps": [
+    { "partId": "3031", "gx": -2, "gz": -2, "level": 0, "color": "#6c6e68" },
+    { "partId": "3001", "gx": -2, "gz": -2, "level": 1, "color": "#e4cd9e" },
+    { "partId": "3001", "gx":  0, "gz": -2, "level": 1, "color": "#e4cd9e" },
+    { "partId": "3001", "gx": -2, "gz": -2, "level": 2, "color": "#e4cd9e" },
+    { "partId": "3004", "gx":  0, "gz": -2, "level": 2, "color": "#0055bf" },
+    { "partId": "3004", "gx":  1, "gz":  0, "level": 2, "color": "#0055bf" },
+    { "partId": "3031", "gx": -2, "gz": -2, "level": 3, "color": "#c91a09" }
+  ]
+}
