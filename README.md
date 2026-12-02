@@ -1,6 +1,6 @@
 # 🧱 BrickLab — 3D LEGO Stüdyosu
 
-Tarayıcıda çalışan, iki modlu LEGO yapım stüdyosu.
+Tarayıcıda çalışan, üç modlu LEGO yapım stüdyosu.
 
 - **Serbest Mod** — parça seç, renk ver, kendi modelini kur
 - **Kitapçık Modu** — hazır seti adım adım inşa et
