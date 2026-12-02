@@ -1,1 +1,19 @@
-
+{
+  "id": "kule",
+  "name": "Mini Kule",
+  "description": "Katman katman yükselen kule — 12 adım",
+  "steps": [
+    { "partId": "3031", "gx": -2, "gz": -2, "level": 0, "color": "#6c6e68" },
+    { "partId": "3031", "gx":  2, "gz": -2, "level": 0, "color": "#6c6e68" },
+    { "partId": "3001", "gx": -2, "gz": -2, "level": 1, "color": "#9ba19d" },
+    { "partId": "3001", "gx":  0, "gz": -2, "level": 1, "color": "#9ba19d" },
+    { "partId": "3001", "gx":  2, "gz": -2, "level": 1, "color": "#9ba19d" },
+    { "partId": "3001", "gx":  4, "gz": -2, "level": 1, "color": "#9ba19d" },
+    { "partId": "3003", "gx": -1, "gz": -1, "level": 2, "color": "#237841" },
+    { "partId": "3003", "gx":  1, "gz": -1, "level": 2, "color": "#237841" },
+    { "partId": "3003", "gx":  3, "gz": -1, "level": 2, "color": "#237841" },
+    { "partId": "3003", "gx":  0, "gz": -1, "level": 3, "color": "#5fb0d6" },
+    { "partId": "3003", "gx":  2, "gz": -1, "level": 3, "color": "#5fb0d6" },
+    { "partId": "3005", "gx":  1, "gz":  0, "level": 4, "color": "#f2cd37" }
+  ]
+}
