@@ -1,0 +1,7 @@
+{
+  "id": "yeni-model",
+  "name": "Yeni Model",
+  "steps": [
+    { "partId": "3001", "gx": 0, "gz": 0, "level": 0, "color": "#c91a09" }
+  ]
+}
