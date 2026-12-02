@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>LDraw Demo — Mini Kule</title>
+<style>
+  body{margin:0;overflow:hidden;background:#0b0e13;font-family:system-ui}
+  canvas{display:block}
+  #info{position:fixed;top:12px;left:12px;color:#8b9cb3;font-size:12px;
+        background:#10151ce8;padding:6px 12px;border-radius:8px;border:1px solid #232c3a}
+</style>
+</head>
+<body>
+<div id="info">🧱 LDraw testi — fareyle döndür</div>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { LDrawLoader } from 'three/addons/loaders/LDrawLoader.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0e13);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 500);
+camera.position.set(6, 8, 10);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 2, 0);
+controls.enableDamping = true;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x2a2f3a, 1.4));
+const sun = new THREE.DirectionalLight(0xffffff, 2);
+sun.position.set(10, 20, 10);
+sun.castShadow = true;
+scene.add(sun);
+
+const grid = new THREE.GridHelper(20, 20, 0x33445c, 0x223040);
+scene.add(grid);
+
+const loader = new LDrawLoader();
+loader.setPartsLibraryPath('https://erik-larsen.github.io/ldraw/');
+loader.setPath('./models/');
+loader.setScale(0.05); // 1 LDU = 0.05 birim → 1 stud = 1 birim
+
+loader.load(
+  'mini-kule.ldr',
+  (group) => {
+    group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    scene.add(group);
+  },
+  undefined,
+  (err) => {
+    console.error('Model yüklenemedi:', err);
+    document.getElementById('info').textContent = '❌ Model yüklenemedi. Konsolu kontrol et (F12).';
+  }
+);
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+renderer.setAnimationLoop(() => {
+  controls.update();
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
