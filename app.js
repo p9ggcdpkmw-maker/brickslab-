@@ -2,14 +2,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-/* ============================================================
-   1) VERİ YÜKLEME (JSON dosyalarından)
-   ============================================================ */
-const SET_IDS = ['mini-ev', 'kule'];   // yeni model eklemek için buraya id ekle
+const SET_IDS = ['mini-ev', 'kule', 'orkide']; // Orkide eklendi!
 
 let PARTS = [];
 let COLORS = [];
-let SETS = {};   // { 'mini-ev': {...}, 'kule': {...} }
+let SETS = {};
 
 async function loadData(){
   try {
@@ -18,38 +15,21 @@ async function loadData(){
       fetch('./data/colors.json').then(r => { if(!r.ok) throw 0; return r.json(); })
     ]);
     const setResults = await Promise.all(
-      SET_IDS.map(id =>
-        fetch(`./data/sets/${id}.json`).then(r => r.ok ? r.json() : null)
-      )
+      SET_IDS.map(id => fetch(`./data/sets/${id}.json`).then(r => r.ok ? r.json() : null))
     );
     SET_IDS.forEach((id, i) => { if(setResults[i]) SETS[id] = setResults[i]; });
   } catch(e){
-    document.getElementById('loader').innerHTML =
-      '<p style="color:#ff8a80;max-width:420px;text-align:center;line-height:1.6">' +
-      '⚠️ Veri dosyaları yüklenemedi.<br>' +
-      'Bu sayfa <b>file://</b> üzerinden açıldığı için tarayıcı JSON dosyalarını okuyamıyor.<br><br>' +
-      'Çözüm: klasörü bir web sunucusunda aç (ör. <code>python -m http.server</code>)<br>' +
-      'ya da GitHub Pages üzerinden çalıştır.</p>';
+    document.getElementById('loader').innerHTML = '<p style="color:#ff8a80;text-align:center">⚠️ Veri dosyaları yüklenemedi.<br>Lütfen GitHub Pages üzerinden açtığınızdan emin olun.</p>';
     throw e;
   }
 }
 
-/* ============================================================
-   2) SABİTLER
-   ============================================================ */
-const STUD    = 1;
-const BRICK_H = 1.2;
-const PLATE_H = 0.4;
-const MIN_C   = -16;
-const MAX_C   =  16;
+const STUD = 1, BRICK_H = 1.2, PLATE_H = 0.4, MIN_C = -16, MAX_C = 16;
 
-/* ============================================================
-   3) SAHNE
-   ============================================================ */
-const canvas   = document.getElementById('c');
-const scene    = new THREE.Scene();
+const canvas = document.getElementById('c');
+const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b0e13);
-scene.fog        = new THREE.Fog(0x0b0e13, 50, 110);
+scene.fog = new THREE.Fog(0x0b0e13, 50, 110);
 
 const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 400);
 camera.position.set(17, 16, 21);
@@ -58,13 +38,13 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type    = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
-controls.minDistance   = 6;
-controls.maxDistance   = 60;
+controls.minDistance = 6;
+controls.maxDistance = 60;
 controls.maxPolarAngle = Math.PI/2 - 0.03;
 controls.target.set(0, 1.5, 0);
 
@@ -81,10 +61,7 @@ const fill = new THREE.DirectionalLight(0x88aaff, 0.5);
 fill.position.set(-18, 12, -14);
 scene.add(fill);
 
-const groundMesh = new THREE.Mesh(
-  new THREE.BoxGeometry(32, 0.6, 32),
-  new THREE.MeshStandardMaterial({ color:0x1d2531, roughness:0.95 })
-);
+const groundMesh = new THREE.Mesh(new THREE.BoxGeometry(32, 0.6, 32), new THREE.MeshStandardMaterial({ color:0x1d2531, roughness:0.95 }));
 groundMesh.position.y = -0.3;
 groundMesh.receiveShadow = true;
 scene.add(groundMesh);
@@ -92,35 +69,76 @@ const grid = new THREE.GridHelper(32, 32, 0x33445c, 0x223040);
 grid.position.y = 0.004;
 scene.add(grid);
 
-/* ============================================================
-   4) GEOMETRİ
-   ============================================================ */
 const geoCache = new Map();
 const matCache = new Map();
 
 function getMaterial(color){
-  if(!matCache.has(color)){
-    matCache.set(color, new THREE.MeshStandardMaterial({
-      color, roughness:0.38, metalness:0.04
-    }));
-  }
+  if(!matCache.has(color)) matCache.set(color, new THREE.MeshStandardMaterial({ color, roughness:0.38, metalness:0.04 }));
   return matCache.get(color);
 }
 
-function buildGeometry(w, d, height){
-  const k = `${w}x${d}x${height}`;
+// GELİŞMİŞ GEOMETRİ ÜRETİCİ (Yuvarlak, Eğimli, Yaprak, Çiçek destekli)
+function buildGeometry(w, d, height, type = 'brick'){
+  const k = `${w}x${d}x${height}x${type}`;
   if(geoCache.has(k)) return geoCache.get(k);
+
   const parts = [];
-  const body = new THREE.BoxGeometry(w*STUD, height, d*STUD);
-  body.translate(0, height/2, 0);
-  parts.push(body);
-  for(let i=0; i<w; i++){
-    for(let j=0; j<d; j++){
+  
+  if (type === 'round' || type === 'flower') {
+    const r = (w * STUD) / 2 * 0.9;
+    const body = new THREE.CylinderGeometry(r, r, height, 16);
+    body.translate(0, height/2, 0);
+    parts.push(body);
+    
+    if (type !== 'flower') {
       const stud = new THREE.CylinderGeometry(0.24, 0.24, 0.17, 14);
-      stud.translate((i-w/2+0.5)*STUD, height+0.085, (j-d/2+0.5)*STUD);
+      stud.translate(0, height + 0.085, 0);
+      parts.push(stud);
+    } else {
+       // Çiçek orta noktası (küçük sarı yuvarlak)
+       const center = new THREE.CylinderGeometry(r*0.3, r*0.3, height+0.1, 8);
+       center.translate(0, height/2, 0);
+       parts.push(center);
+    }
+  } 
+  else if (type === 'leaf') {
+    // Basit yaprak şekli (Ezilmiş ve uzatılmış küre)
+    const leafGeo = new THREE.SphereGeometry(w * STUD * 0.6, 8, 8);
+    leafGeo.scale(1, 0.2, d * 0.8);
+    leafGeo.translate(0, height/2, d*STUD*0.3);
+    parts.push(leafGeo);
+  }
+  else if (type === 'slope') {
+    // Eğimli tuğla
+    const body = new THREE.BoxGeometry(w*STUD, height, d*STUD);
+    body.translate(0, height/2, 0);
+    // Üst kısmı eğmek için vertexleri değiştirmek yerine basit görsel:
+    parts.push(body);
+    const slopeGeo = new THREE.BoxGeometry(w*STUD, height, d*STUD * 0.5);
+    slopeGeo.translate(0, height + height/4, -d*STUD * 0.25);
+    slopeGeo.rotateX(Math.PI / 4);
+    parts.push(slopeGeo);
+    // Studlar
+    for(let i=0; i<w; i++){
+      const stud = new THREE.CylinderGeometry(0.24, 0.24, 0.17, 14);
+      stud.translate((i - w/2 + 0.5) * STUD, height + 0.085, -d*STUD * 0.3);
       parts.push(stud);
     }
   }
+  else {
+    // Standart tuğla/plaka
+    const body = new THREE.BoxGeometry(w*STUD, height, d*STUD);
+    body.translate(0, height/2, 0);
+    parts.push(body);
+    for(let i=0; i<w; i++){
+      for(let j=0; j<d; j++){
+        const stud = new THREE.CylinderGeometry(0.24, 0.24, 0.17, 14);
+        stud.translate((i-w/2+0.5)*STUD, height+0.085, (j-d/2+0.5)*STUD);
+        parts.push(stud);
+      }
+    }
+  }
+
   const merged = mergeGeometries(parts);
   parts.forEach(p => p.dispose());
   geoCache.set(k, merged);
@@ -128,35 +146,27 @@ function buildGeometry(w, d, height){
 }
 
 const getPartById = id => PARTS.find(p => p.id === id);
-const partHeight   = p  => p.type === 'plate' ? PLATE_H : BRICK_H;
+const partHeight = p => p.type === 'plate' ? PLATE_H : (p.type === 'flower' ? 0.3 : (p.type === 'leaf' ? 0.1 : BRICK_H));
 
-/* ============================================================
-   5) DURUM
-   ============================================================ */
-const bricks   = new THREE.Group();
+const bricks = new THREE.Group();
 scene.add(bricks);
 
 const occupied = new Map();
-const history  = [];
+const history = [];
 
-let mode         = 'free';
-let currentPart  = null;
+let mode = 'free';
+let currentPart = null;
 let currentColor = null;
-let rotated      = false;
-let preview      = null;
+let rotated = false;
+let preview = null;
 
 const key = (x,z,y) => x+','+z+','+y;
 
-function effSize(part){
-  return rotated ? { w: part.d, d: part.w } : { w: part.w, d: part.d };
-}
+function effSize(part){ return rotated ? { w: part.d, d: part.w } : { w: part.w, d: part.d }; }
 
 function canPlace({ gx, gz, w, d, level }){
-  if(gx < MIN_C || gz < MIN_C) return false;
-  if(gx + w > MAX_C || gz + d > MAX_C) return false;
-  for(let i=0; i<w; i++)
-    for(let j=0; j<d; j++)
-      if(occupied.has(key(gx+i, gz+j, level))) return false;
+  if(gx < MIN_C || gz < MIN_C || gx + w > MAX_C || gz + d > MAX_C) return false;
+  for(let i=0; i<w; i++) for(let j=0; j<d; j++) if(occupied.has(key(gx+i, gz+j, level))) return false;
   return true;
 }
 
@@ -166,58 +176,41 @@ function placePart({ partId, gx, gz, level, color }){
   const { w, d } = { w: part.w, d: part.d };
   const h = partHeight(part);
 
-  const mesh = new THREE.Mesh(buildGeometry(w, d, h), getMaterial(color));
+  const mesh = new THREE.Mesh(buildGeometry(w, d, h, part.type), getMaterial(color));
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.position.set(gx + w/2, level * BRICK_H, gz + d/2);
   mesh.userData = { partId, w, d, gx, gz, level, color, type: part.type };
 
   bricks.add(mesh);
-  for(let i=0; i<w; i++)
-    for(let j=0; j<d; j++)
-      occupied.set(key(gx+i, gz+j, level), mesh);
-
+  for(let i=0; i<w; i++) for(let j=0; j<d; j++) occupied.set(key(gx+i, gz+j, level), mesh);
   history.push(mesh);
   return mesh;
 }
 
 function removePart(mesh){
   const { w, d, gx, gz, level } = mesh.userData;
-  for(let i=0; i<w; i++)
-    for(let j=0; j<d; j++)
-      occupied.delete(key(gx+i, gz+j, level));
+  for(let i=0; i<w; i++) for(let j=0; j<d; j++) occupied.delete(key(gx+i, gz+j, level));
   bricks.remove(mesh);
   const idx = history.indexOf(mesh);
   if(idx > -1) history.splice(idx, 1);
 }
 
-function clearAll(){
-  [...bricks.children].forEach(m => bricks.remove(m));
-  occupied.clear();
-  history.length = 0;
-}
+function clearAll(){ [...bricks.children].forEach(m => bricks.remove(m)); occupied.clear(); history.length = 0; }
 
-/* ============================================================
-   6) HAYALET
-   ============================================================ */
-const ghostMat = new THREE.MeshStandardMaterial({
-  color:0xffffff, transparent:true, opacity:0.5, depthWrite:false, roughness:0.4
-});
-const ghost = new THREE.Mesh(buildGeometry(1,1,BRICK_H), ghostMat);
+const ghostMat = new THREE.MeshStandardMaterial({ color:0xffffff, transparent:true, opacity:0.5, depthWrite:false, roughness:0.4 });
+const ghost = new THREE.Mesh(buildGeometry(1,1,BRICK_H, 'brick'), ghostMat);
 ghost.visible = false;
 ghost.renderOrder = 5;
 scene.add(ghost);
 
-/* ============================================================
-   7) IŞINLAMA
-   ============================================================ */
 const raycaster = new THREE.Raycaster();
-const pointer   = new THREE.Vector2();
+const pointer = new THREE.Vector2();
 
 function setPointer(e){
   const r = renderer.domElement.getBoundingClientRect();
-  pointer.x =  ((e.clientX - r.left) / r.width)  * 2 - 1;
-  pointer.y = -((e.clientY - r.top)  / r.height) * 2 + 1;
+  pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+  pointer.y = -((e.clientY - r.top) / r.height) * 2 + 1;
 }
 
 function computeTarget(){
@@ -225,8 +218,10 @@ function computeTarget(){
   const objs = bricks.children.concat([groundMesh]);
   const hits = raycaster.intersectObjects(objs, false);
   if(!hits.length) return null;
+  
   const hit = hits[0];
   let level, cx, cz;
+
   if(hit.object === groundMesh){
     level = 0;
     cx = Math.floor(hit.point.x);
@@ -250,30 +245,25 @@ function updateGhostFree(){
   const valid = canPlace(t);
   const h = partHeight(currentPart);
   ghost.visible = true;
-  ghost.geometry = buildGeometry(t.w, t.d, h);
+  ghost.geometry = buildGeometry(t.w, t.d, h, currentPart.type);
   ghost.position.set(t.gx + t.w/2, t.level * BRICK_H, t.gz + t.d/2);
   ghostMat.color.set(valid ? currentColor : '#ff3b30');
   ghostMat.opacity = valid ? 0.5 : 0.3;
   preview = { ...t, valid };
 }
 
-/* ============================================================
-   8) KİTAPÇIK
-   ============================================================ */
-let activeSetId = null;
-let activeSet   = null;
-let stepIndex   = 0;
+let activeSet = null, stepIndex = 0;
 
 function stepToPlacement(step){
   const part = getPartById(step.partId);
-  return { w: part.w, d: part.d, h: partHeight(part), ...step };
+  return { w: part.w, d: part.d, h: partHeight(part), ...step, type: part.type };
 }
 
 function showStepGhost(){
   const s = activeSet && activeSet.steps[stepIndex];
   if(!s){ ghost.visible = false; return; }
   const pl = stepToPlacement(s);
-  ghost.geometry = buildGeometry(pl.w, pl.d, pl.h);
+  ghost.geometry = buildGeometry(pl.w, pl.d, pl.h, pl.type);
   ghost.position.set(pl.gx + pl.w/2, pl.level * BRICK_H, pl.gz + pl.d/2);
   ghostMat.color.set(s.color);
   ghostMat.opacity = 0.55;
@@ -311,17 +301,14 @@ function goBackStep(){
 function updateGuideUI(){
   if(!activeSet) return;
   const total = activeSet.steps.length;
-  const idx   = Math.min(stepIndex, total - 1);
-  const s     = activeSet.steps[idx];
-  document.getElementById('stepInfo').textContent =
-    `Adım ${Math.min(stepIndex + 1, total)} / ${total}`;
+  const idx = Math.min(stepIndex, total - 1);
+  const s = activeSet.steps[idx];
+  document.getElementById('stepInfo').textContent = `Adım ${Math.min(stepIndex + 1, total)} / ${total}`;
   document.getElementById('progressBar').style.width = (stepIndex / total * 100) + '%';
   if(stepIndex < total && s){
     const part = getPartById(s.partId);
     const colorName = (COLORS.find(c => c.hex === s.color) || { name:'Özel' }).name;
-    document.getElementById('stepPiece').innerHTML =
-      `<b>${part ? part.label : '?'}</b> (${s.partId}) · <span style="color:${s.color}">■</span> ${colorName}<br>
-       Kat ${s.level + 1} · hücre (${s.gx}, ${s.gz})`;
+    document.getElementById('stepPiece').innerHTML = `<b>${part ? part.label : '?'}</b> · <span style="color:${s.color}">■</span> ${colorName}<br>Kat ${s.level + 1}`;
   }
 }
 
@@ -329,14 +316,12 @@ function enterGuide(){
   mode = 'guide';
   clearAll();
   stepIndex = 0;
-  activeSetId = document.getElementById('setSelector').value;
-  activeSet = SETS[activeSetId];
+  activeSet = SETS[document.getElementById('setSelector').value];
   updateGuideUI();
   showStepGhost();
   document.getElementById('freePanel').hidden = true;
   document.getElementById('guidePanel').hidden = false;
-  document.getElementById('hint').innerHTML =
-    '<b>Hayalet parçaya tıkla</b> → yerine oturur · <b>▶</b> ile ilerle';
+  document.getElementById('hint').innerHTML = '<b>Hayalet parçaya tıkla</b> → yerine oturur · <b>▶</b> ile ilerle';
 }
 
 function enterFree(){
@@ -345,19 +330,12 @@ function enterFree(){
   ghost.visible = false;
   document.getElementById('freePanel').hidden = false;
   document.getElementById('guidePanel').hidden = true;
-  document.getElementById('hint').innerHTML =
-    '<b>Sürükle</b> döndür · <b>Tıkla</b> yerleştir · <kbd>R</kbd> çevir · <kbd>Shift</kbd>+Tık sil';
+  document.getElementById('hint').innerHTML = '<b>Sürükle</b> döndür · <b>Tıkla</b> yerleştir · <kbd>R</kbd> çevir';
 }
 
-/* ============================================================
-   9) FARE
-   ============================================================ */
 let downX=0, downY=0, downT=0, moved=false;
 
-canvas.addEventListener('pointerdown', e => {
-  downX=e.clientX; downY=e.clientY; downT=performance.now(); moved=false;
-  setPointer(e);
-});
+canvas.addEventListener('pointerdown', e => { downX=e.clientX; downY=e.clientY; downT=performance.now(); moved=false; setPointer(e); });
 canvas.addEventListener('pointermove', e => {
   setPointer(e);
   if(Math.hypot(e.clientX-downX, e.clientY-downY) > 6) moved = true;
@@ -374,30 +352,17 @@ canvas.addEventListener('pointerup', e => {
     updateGhostFree();
     return;
   }
-  if(mode === 'free'){
-    if(preview && preview.valid){
-      placePart({
-        partId: currentPart.id,
-        gx: preview.gx, gz: preview.gz,
-        level: preview.level, color: currentColor
-      });
-      updateGhostFree();
-    }
-    return;
-  }
-  if(mode === 'guide' && ghost.visible){
+  if(mode === 'free' && preview && preview.valid){
+    placePart({ partId: currentPart.id, gx: preview.gx, gz: preview.gz, level: preview.level, color: currentColor });
+    updateGhostFree();
+  } else if(mode === 'guide' && ghost.visible){
     raycaster.setFromCamera(pointer, camera);
     if(raycaster.intersectObject(ghost, false).length) advanceStep();
   }
 });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
-addEventListener('keydown', e => {
-  if(e.key === 'r' || e.key === 'R'){ rotated = !rotated; updateGhostFree(); }
-});
+addEventListener('keydown', e => { if(e.key === 'r' || e.key === 'R'){ rotated = !rotated; updateGhostFree(); } });
 
-/* ============================================================
-   10) ARAYÜZ
-   ============================================================ */
 const toastEl = document.getElementById('toast');
 let toastTimer;
 function toast(msg, err){
@@ -409,14 +374,12 @@ function toast(msg, err){
 }
 
 function buildUI(){
-  // parçalar
   const pieceList = document.getElementById('pieceList');
   pieceList.innerHTML = '';
   PARTS.forEach((p, i) => {
     const btn = document.createElement('button');
     btn.className = 'piece' + (i === 0 ? ' active' : '');
-    btn.innerHTML = `<span style="font-size:14px">${p.type==='plate'?'▬':'▮'}</span><em>${p.label}</em>`;
-    btn.title = `LEGO #${p.id}`;
+    btn.innerHTML = `<span style="font-size:14px">${p.type==='plate'?'▬':(p.type==='round'?'⬤':(p.type==='leaf'?'🍃':(p.type==='flower'?'🌸':'▮')))}</span><em>${p.label}</em>`;
     btn.onclick = () => {
       currentPart = p; rotated = false;
       [...pieceList.children].forEach(c => c.classList.remove('active'));
@@ -427,7 +390,6 @@ function buildUI(){
   });
   currentPart = PARTS[0];
 
-  // renkler
   const colorList = document.getElementById('colorList');
   colorList.innerHTML = '';
   COLORS.forEach((c, i) => {
@@ -445,8 +407,8 @@ function buildUI(){
   });
   currentColor = COLORS[0].hex;
 
-  // set seçici
   const sel = document.getElementById('setSelector');
+  sel.innerHTML = '';
   Object.values(SETS).forEach(s => {
     const opt = document.createElement('option');
     opt.value = s.id;
@@ -455,7 +417,6 @@ function buildUI(){
   });
   sel.onchange = () => { if(mode === 'guide') enterGuide(); };
 
-  // sekmeler
   document.querySelectorAll('.tabs button').forEach(btn => {
     btn.onclick = () => {
       document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
@@ -464,7 +425,6 @@ function buildUI(){
     };
   });
 
-  // aksiyonlar
   document.getElementById('undoBtn').onclick = () => {
     const last = history[history.length - 1];
     if(last){
@@ -478,66 +438,24 @@ function buildUI(){
     if(mode === 'guide'){ stepIndex = 0; updateGuideUI(); showStepGhost(); }
     updateGhostFree();
   };
-  document.getElementById('resetGuide').onclick = () => {
-    clearAll(); stepIndex = 0; updateGuideUI(); showStepGhost();
-  };
+  document.getElementById('resetGuide').onclick = () => { clearAll(); stepIndex = 0; updateGuideUI(); showStepGhost(); };
   document.getElementById('prevStep').onclick = goBackStep;
   document.getElementById('nextStep').onclick = advanceStep;
-}
 
-/* ============================================================
-   11) KAYDET / YÜKLE
-   ============================================================ */
-function serializeModel(){
-  return {
-    version: 4,
-    parts: history.map(m => ({
-      partId: m.userData.partId, color: m.userData.color,
-      gx: m.userData.gx, gz: m.userData.gz, level: m.userData.level
-    }))
+  document.getElementById('saveBtn').onclick = () => {
+    localStorage.setItem('bricklab.model', JSON.stringify(history.map(m => m.userData)));
+    toast('✅ Kaydedildi');
   };
-}
-function saveModel(){
-  try{
-    localStorage.setItem('bricklab.model', JSON.stringify(serializeModel()));
-    toast('✅ Model kaydedildi');
-  }catch(e){ toast('❌ Kaydedilemedi', true); }
-}
-function loadModel(json){
-  clearAll();
-  if(json && Array.isArray(json.parts)){
-    json.parts.forEach(p => placePart({
-      partId: p.partId, gx: p.gx, gz: p.gz, level: p.level, color: p.color
-    }));
-  }
-  updateGhostFree();
-}
-
-function bindStorage(){
-  document.getElementById('saveBtn').onclick = saveModel;
   document.getElementById('loadBtn').onclick = () => {
-    try{
-      const raw = localStorage.getItem('bricklab.model');
-      if(!raw) return toast('ℹ️ Kayıtlı model yok', true);
-      loadModel(JSON.parse(raw));
-      toast('📂 Model yüklendi');
-    }catch(e){ toast('❌ Yüklenemedi', true); }
-  };
-  document.getElementById('exportBtn').onclick = () => {
-    const data = JSON.stringify(serializeModel(), null, 2);
-    const blob = new Blob([data], { type:'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'bricklab-model.json';
-    a.click();
-    URL.revokeObjectURL(a.href);
-    toast('⬇ JSON indirildi');
+    const raw = localStorage.getItem('bricklab.model');
+    if(!raw) return toast('ℹ️ Kayıt yok', true);
+    clearAll();
+    JSON.parse(raw).forEach(p => placePart(p));
+    updateGhostFree();
+    toast('📂 Yüklendi');
   };
 }
 
-/* ============================================================
-   12) BAŞLAT
-   ============================================================ */
 addEventListener('resize', () => {
   camera.aspect = innerWidth/innerHeight;
   camera.updateProjectionMatrix();
@@ -552,7 +470,5 @@ renderer.setAnimationLoop(() => {
 
 await loadData();
 buildUI();
-bindStorage();
 enterFree();
-
 document.getElementById('loader').classList.add('hide');
