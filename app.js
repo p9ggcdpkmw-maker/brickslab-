@@ -76,7 +76,6 @@ function getMaterial(color){
   return matCache.get(color);
 }
 
-// GELİŞMİŞ GEOMETRİLER (Tekerlek, Çamurluk, Eğim eklendi)
 function buildGeometry(w, d, height, type = 'brick'){
   const k = `${w}x${d}x${height}x${type}`;
   if(geoCache.has(k)) return geoCache.get(k);
@@ -92,20 +91,17 @@ function buildGeometry(w, d, height, type = 'brick'){
     parts.push(rim);
   } 
   else if (type === 'slope') {
-    // Gerçekçi eğim (ön cam vb için)
     const body = new THREE.BoxGeometry(w*STUD, height, d*STUD);
     body.translate(0, height/2, 0);
-    // Üst kısmı eğmek için özel vertex manipülasyonu yerine basit kesik kutu
     const pos = body.attributes.position;
     for(let i=0; i<pos.count; i++){
-      if(pos.getY(i) > 0 && pos.getZ(i) > 0){ // Arka üst köşeleri indir
+      if(pos.getY(i) > 0 && pos.getZ(i) > 0){ 
         pos.setY(i, pos.getY(i) - height*0.6);
         pos.setZ(i, pos.getZ(i) - d*STUD*0.4);
       }
     }
     body.computeVertexNormals();
     parts.push(body);
-    // Ön kısma stud
     for(let i=0; i<w; i++){
       const stud = new THREE.CylinderGeometry(0.24, 0.24, 0.17, 14);
       stud.translate((i - w/2 + 0.5) * STUD, height*0.45, -d*STUD*0.3);
@@ -123,7 +119,6 @@ function buildGeometry(w, d, height, type = 'brick'){
     }
   }
   else {
-    // Standart Tuğla (Altına tüp eklendi ki gerçekçi olsun)
     const body = new THREE.BoxGeometry(w*STUD, height, d*STUD);
     body.translate(0, height/2, 0);
     parts.push(body);
@@ -132,7 +127,6 @@ function buildGeometry(w, d, height, type = 'brick'){
         const stud = new THREE.CylinderGeometry(0.24, 0.24, 0.17, 14);
         stud.translate((i-w/2+0.5)*STUD, height+0.085, (j-d/2+0.5)*STUD);
         parts.push(stud);
-        // Alt tüp
         const tube = new THREE.CylinderGeometry(0.15, 0.15, height*0.9, 8);
         tube.translate((i-w/2+0.5)*STUD, height/2, (j-d/2+0.5)*STUD);
         parts.push(tube);
@@ -159,6 +153,8 @@ let mode = 'free';
 let activeSet = null;
 let stepIndex = 0;
 let currentColor = null;
+let currentPart = null; // Serbest mod için
+let rotated = false;
 
 const key = (x,z,y) => x+','+z+','+y;
 
@@ -178,7 +174,6 @@ function placePart({ partId, gx, gz, level, color }){
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   
-  // Tekerleklerin konumunu ayarla
   let yOffset = level * BRICK_H;
   if (part.type === 'wheel') yOffset += 0.6; 
 
@@ -207,36 +202,9 @@ function setPointer(e){
   pointer.y = -((e.clientY - r.top) / r.height) * 2 + 1;
 }
 
-function onPointerDown(e) {
-  if(e.button !== 0) return;
-  setPointer(e);
-  
-  if (mode === 'guide') {
-    const currentStep = activeSet.steps[stepIndex];
-    if (!currentStep) return;
-    const part = getPartById(currentStep.partId);
-    const h = partHeight(part);
-    
-    // Tepsiden sürüklenen parçayı oluştur
-    draggedPartData = { ...currentStep };
-    draggedMesh = new THREE.Mesh(buildGeometry(part.w, part.d, h, part.type), getMaterial(currentStep.color));
-    draggedMesh.castShadow = true;
-    scene.add(draggedMesh);
-    
-    controls.enabled = false; // Sürüklerken kamerayı kilitle
-    updateDraggedPos(e);
-  } else {
-    // Serbest mod için kamera döndürme serbest
-  }
-}
-
-function onPointerMove(e) {
+function updateDraggedPos(e) {
   if (!draggedMesh) return;
   setPointer(e);
-  updateDraggedPos(e);
-}
-
-function updateDraggedPos(e) {
   raycaster.setFromCamera(pointer, camera);
   const objs = bricks.children.concat([groundMesh]);
   const hits = raycaster.intersectObjects(objs, false);
@@ -263,14 +231,12 @@ function updateDraggedPos(e) {
     draggedMesh.position.set(gx + w/2, level * BRICK_H + (draggedPartData.type === 'wheel' ? 0.6 : 0), gz + d/2);
     draggedMesh.userData = { ...draggedPartData, gx, gz, level };
     
-    // Doğru yere mi yaklaştı kontrolü (Snap toleransı)
     const targetStep = activeSet.steps[stepIndex];
     const isClose = Math.abs(gx - targetStep.gx) <= 1 && Math.abs(gz - targetStep.gz) <= 1 && level === targetStep.level;
     
     if (isClose) {
-      draggedMesh.material.color.setHex(0x00ff00); // Doğruysa yeşil yan
+      draggedMesh.material.color.setHex(0x00ff00); // Doğruysa yeşil
       draggedMesh.userData.isSnapped = true;
-      // Tam doğru koordinata çek (mıknatıs etkisi)
       draggedMesh.position.set(targetStep.gx + w/2, targetStep.level * BRICK_H + (targetStep.type === 'wheel' ? 0.6 : 0), targetStep.gz + d/2);
       draggedMesh.userData.gx = targetStep.gx;
       draggedMesh.userData.gz = targetStep.gz;
@@ -284,30 +250,75 @@ function updateDraggedPos(e) {
   }
 }
 
-function onPointerUp(e) {
-  if (!draggedMesh) return;
+// Tepsideki parçaya tıklandığında sürüklemeyi başlat
+document.getElementById('trayItem').addEventListener('pointerdown', (e) => {
+  if (mode !== 'guide' || !activeSet || stepIndex >= activeSet.steps.length) return;
+  e.preventDefault();
   
+  const currentStep = activeSet.steps[stepIndex];
+  const part = getPartById(currentStep.partId);
+  const h = partHeight(part);
+  
+  draggedPartData = { ...currentStep };
+  draggedMesh = new THREE.Mesh(buildGeometry(part.w, part.d, h, part.type), getMaterial(currentStep.color));
+  draggedMesh.castShadow = true;
+  scene.add(draggedMesh);
+  
+  controls.enabled = false;
+  updateDraggedPos(e);
+});
+
+// Sürükleme hareketleri pencere üzerinde dinlenir (HTML panelinden sahneye geçiş için)
+window.addEventListener('pointermove', (e) => {
+  if (draggedMesh) updateDraggedPos(e);
+});
+
+window.addEventListener('pointerup', (e) => {
+  if (!draggedMesh) return;
   controls.enabled = true;
   
   if (draggedMesh.userData.isSnapped) {
-    // Başarılı yerleşim! Gerçek parçayı yerleştir.
     placePart(draggedMesh.userData);
     scene.remove(draggedMesh);
     draggedMesh = null;
     draggedPartData = null;
     advanceStep();
   } else {
-    // Yanlış yere bıraktı, parçayı yok et
     scene.remove(draggedMesh);
     draggedMesh = null;
     draggedPartData = null;
   }
-}
+});
 
-canvas.addEventListener('pointerdown', onPointerDown);
-canvas.addEventListener('pointermove', onPointerMove);
-canvas.addEventListener('pointerup', onPointerUp);
-
+/* Serbest Mod Tıklama Yerleştirme */
+let downX=0, downY=0, downT=0, moved=false;
+canvas.addEventListener('pointerdown', e => { downX=e.clientX; downY=e.clientY; downT=performance.now(); moved=false; });
+canvas.addEventListener('pointerup', e => {
+  if(e.button !== 0 || mode === 'guide' || moved || performance.now() - downT > 450) return;
+  setPointer(e);
+  raycaster.setFromCamera(pointer, camera);
+  const objs = bricks.children.concat([groundMesh]);
+  const hits = raycaster.intersectObjects(objs, false);
+  if(hits.length > 0){
+    const hit = hits[0];
+    let level = 0, cx = 0, cz = 0;
+    if(hit.object === groundMesh){
+      level = 0; cx = Math.floor(hit.point.x); cz = Math.floor(hit.point.z);
+    } else {
+      const b = hit.object.userData;
+      level = b.level + 1;
+      cx = Math.min(Math.max(Math.floor(hit.point.x), b.gx), b.gx + b.w - 1);
+      cz = Math.min(Math.max(Math.floor(hit.point.z), b.gz), b.gz + b.d - 1);
+    }
+    const { w, d } = { w: currentPart.w, d: currentPart.d };
+    const gx = cx - Math.floor((w-1)/2);
+    const gz = cz - Math.floor((d-1)/2);
+    if (canPlace({ gx, gz, w, d, level })) {
+      placePart({ partId: currentPart.id, gx, gz, level, color: currentColor });
+    }
+  }
+});
+canvas.addEventListener('pointermove', e => { if(Math.hypot(e.clientX-downX, e.clientY-downY) > 6) moved = true; });
 
 /* ============================================================
    KİTAPÇIK MANTIĞI
@@ -316,7 +327,6 @@ function advanceStep(){
   stepIndex++;
   if(stepIndex >= activeSet.steps.length){
     document.getElementById('stepInfo').textContent = '🎉 Tamamlandı!';
-    document.getElementById('stepPiece').innerHTML = 'Araba başarıyla inşa edildi.';
     document.getElementById('trayItem').style.display = 'none';
   } else {
     updateGuideUI();
@@ -332,15 +342,13 @@ function updateGuideUI(){
   if (s) {
     const part = getPartById(s.partId);
     const colorName = (COLORS.find(c => c.hex === s.color) || { name:'Özel' }).name;
-    
-    // Tepsideki görseli güncelle
     const trayItem = document.getElementById('trayItem');
     trayItem.style.display = 'flex';
     trayItem.innerHTML = `
       <div style="font-size:28px; margin-bottom:4px">${part.type==='wheel'?'🛞':(part.type==='slope'?'📐':'🧱')}</div>
       <div style="font-weight:700">${part.label}</div>
       <div style="font-size:11px; color:${s.color}; margin-top:2px">${colorName}</div>
-      <div style="font-size:10px; color:#8b9cb3; margin-top:6px">(Sürükle & Bırak)</div>
+      <div style="font-size:10px; color:#8b9cb3; margin-top:6px">(Tut & Sahneye Sürükle)</div>
     `;
   }
 }
@@ -353,7 +361,7 @@ function enterGuide(){
   updateGuideUI();
   document.getElementById('freePanel').hidden = true;
   document.getElementById('guidePanel').hidden = false;
-  document.getElementById('hint').innerHTML = 'Tepsideki parçayı <b>fareyle tut ve sahneye sürükle</b>.';
+  document.getElementById('hint').innerHTML = 'Tepsideki parçayı <b>tutup sahneye sürükle</b> ve doğru yere bırak.';
 }
 
 function enterFree(){
@@ -361,28 +369,53 @@ function enterFree(){
   clearAll();
   document.getElementById('freePanel').hidden = false;
   document.getElementById('guidePanel').hidden = true;
-  document.getElementById('hint').innerHTML = '<b>Sürükle</b> döndür · <b>Tıkla</b> yerleştir';
+  document.getElementById('hint').innerHTML = '<b>Sürükle</b> döndür · <b>Tıkla</b> parçayı yerleştir';
 }
 
 /* ARAYÜZ KURULUMU */
 function buildUI(){
+  // Sol panel: Parçalar (Serbest Mod için geri eklendi)
+  const pieceList = document.getElementById('pieceList');
+  pieceList.innerHTML = '';
+  PARTS.forEach((p, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'piece' + (i === 0 ? ' active' : '');
+    btn.innerHTML = `<span style="font-size:14px">${p.type==='plate'?'▬':(p.type==='round'?'⬤':(p.type==='slope'?'📐':'▮'))}</span><em>${p.label}</em>`;
+    btn.onclick = () => {
+      currentPart = p; rotated = false;
+      [...pieceList.children].forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+    };
+    pieceList.appendChild(btn);
+  });
+  currentPart = PARTS[0];
+
+  // Sol panel: Renkler
   const colorList = document.getElementById('colorList');
+  colorList.innerHTML = '';
   COLORS.forEach((c, i) => {
     const btn = document.createElement('button');
     btn.className = 'swatch' + (i === 0 ? ' active' : '');
     btn.style.background = c.hex;
-    btn.onclick = () => { currentColor = c.hex; };
+    btn.onclick = () => { 
+      currentColor = c.hex; 
+      [...colorList.children].forEach(s => s.classList.remove('active'));
+      btn.classList.add('active');
+    };
     colorList.appendChild(btn);
   });
   currentColor = COLORS[0].hex;
 
+  // Set Seçici
   const sel = document.getElementById('setSelector');
+  sel.innerHTML = '';
   Object.values(SETS).forEach(s => {
     const opt = document.createElement('option');
     opt.value = s.id; opt.textContent = s.name; sel.appendChild(opt);
   });
   sel.onchange = () => { if(mode === 'guide') enterGuide(); };
 
+  // Sekmeler
   document.querySelectorAll('.tabs button').forEach(btn => {
     btn.onclick = () => {
       document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
