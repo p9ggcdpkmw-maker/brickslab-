@@ -5,23 +5,23 @@
   "steps": [
     { "partId": "3941", "gx": -1, "gz": -1, "level": 0, "color": "#e4cd9e" },
     { "partId": "3941", "gx": -1, "gz": -1, "level": 1, "color": "#e4cd9e" },
+    { "partId": "3020", "gx": -1, "gz": -1, "level": 2, "color": "#582a12" },
     
-    { "partId": "3062", "gx": 0, "gz": 0, "level": 2, "color": "#237841" },
-    { "partId": "3004", "gx": 0, "gz": 0, "level": 3, "color": "#237841" },
-    { "partId": "3004", "gx": 0, "gz": 0, "level": 4, "color": "#237841" },
-    { "partId": "3004", "gx": 0, "gz": 0, "level": 5, "color": "#237841" },
+    { "partId": "3005", "gx": 0, "gz": 0, "level": 2, "color": "#237841" },
+    { "partId": "3005", "gx": 0, "gz": 0, "level": 3, "color": "#237841" },
+    { "partId": "3005", "gx": 0, "gz": 0, "level": 4, "color": "#237841" },
+    { "partId": "3005", "gx": 0, "gz": 0, "level": 5, "color": "#237841" },
+    { "partId": "3005", "gx": 0, "gz": 0, "level": 6, "color": "#237841" },
     
     { "partId": "leaf1", "gx": 1, "gz": 0, "level": 3, "color": "#237841" },
-    { "partId": "leaf1", "gx": -2, "gz": 0, "level": 4, "color": "#237841" },
-    { "partId": "leaf1", "gx": 1, "gz": -2, "level": 5, "color": "#237841" },
+    { "partId": "leaf1", "gx": -1, "gz": 0, "level": 4, "color": "#237841" },
     
-    { "partId": "flower1", "gx": 0, "gz": 0, "level": 6, "color": "#81007b" },
-    { "partId": "flower1", "gx": 0, "gz": 0, "level": 7, "color": "#81007b" },
+    { "partId": "leaf1", "gx": 0, "gz": 1, "level": 6, "color": "#237841" },
+    { "partId": "flower1", "gx": 1, "gz": 0, "level": 6, "color": "#81007b" },
+    { "partId": "flower1", "gx": -1, "gz": 0, "level": 7, "color": "#81007b" },
     
-    { "partId": "leaf1", "gx": -1, "gz": 1, "level": 6, "color": "#237841" },
-    { "partId": "flower1", "gx": -1, "gz": 1, "level": 7, "color": "#f4f4f4" },
-    
-    { "partId": "leaf1", "gx": 1, "gz": 1, "level": 5, "color": "#237841" },
-    { "partId": "flower1", "gx": 1, "gz": 1, "level": 6, "color": "#81007b" }
+    { "partId": "leaf1", "gx": 0, "gz": -1, "level": 7, "color": "#237841" },
+    { "partId": "flower1", "gx": 0, "gz": 1, "level": 7, "color": "#f4f4f4" },
+    { "partId": "flower1", "gx": 0, "gz": 0, "level": 8, "color": "#81007b" }
   ]
 }
