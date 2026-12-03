@@ -28,8 +28,9 @@ const STUD = 1, BRICK_H = 1.2, PLATE_H = 0.4, MIN_C = -16, MAX_C = 16;
 
 const canvas = document.getElementById('c');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0b0e13);
-scene.fog = new THREE.Fog(0x0b0e13, 50, 110);
+// LEGO Yeşili Arka Plan
+scene.background = new THREE.Color(0x2e7d32); 
+scene.fog = new THREE.Fog(0x2e7d32, 50, 110);
 
 const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 400);
 camera.position.set(12, 12, 18);
@@ -49,7 +50,7 @@ controls.maxDistance = 60;
 controls.maxPolarAngle = Math.PI/2 - 0.03;
 controls.target.set(0, 1.5, 0);
 
-scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x2a2f3a, 1.2));
+scene.add(new THREE.HemisphereLight(0xffffff, 0x1b5e20, 1.5));
 const sun = new THREE.DirectionalLight(0xffffff, 1.5);
 sun.position.set(18, 30, 14);
 sun.castShadow = true;
@@ -57,18 +58,19 @@ sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.bias = -0.0009;
 scene.add(sun);
 
-const groundMesh = new THREE.Mesh(new THREE.BoxGeometry(32, 0.6, 32), new THREE.MeshStandardMaterial({ color:0x1d2531, roughness:0.95 }));
+// Zemin Rengi (Yeşil)
+const groundMesh = new THREE.Mesh(new THREE.BoxGeometry(32, 0.6, 32), new THREE.MeshStandardMaterial({ color:0x43a047, roughness:0.8 }));
 groundMesh.position.y = -0.3;
 groundMesh.receiveShadow = true;
 scene.add(groundMesh);
-const grid = new THREE.GridHelper(32, 32, 0x33445c, 0x223040);
+
+const grid = new THREE.GridHelper(32, 32, 0x66bb6a, 0x388e3c);
 grid.position.y = 0.004;
 scene.add(grid);
 
 const geoCache = new Map();
 const matCache = new Map();
 
-// Materyal önbelleği (Sadece yerleşen parçalar için)
 function getMaterial(color){
   if(!matCache.has(color)) matCache.set(color, new THREE.MeshStandardMaterial({ color, roughness:0.38, metalness:0.04 }));
   return matCache.get(color);
@@ -204,9 +206,11 @@ function updateDraggedPos(e) {
   setPointer(e);
   raycaster.setFromCamera(pointer, camera);
   
-  if (raycaster.ray.intersectPlane(dragPlane, intersectPoint)) {
-    let cx = Math.floor(intersectPoint.x);
-    let cz = Math.floor(intersectPoint.z);
+  // Fare ekranın neresinde olursa olsun, Y=0 düzlemindeki izdüşümünü bul
+  const point = new THREE.Vector3();
+  if (raycaster.ray.intersectPlane(dragPlane, point)) {
+    let cx = Math.floor(point.x);
+    let cz = Math.floor(point.z);
     
     const { w, d } = { w: draggedPartData.w, d: draggedPartData.d };
     let gx = cx - Math.floor((w-1)/2);
@@ -215,16 +219,16 @@ function updateDraggedPos(e) {
     const targetStep = activeSet.steps[stepIndex];
     const targetLevel = targetStep.level;
     
-    // Parçayı fareye yapıştır
+    // Parçayı fareye yapıştır (Hedef kat seviyesinde tut)
     draggedMesh.position.set(gx + w/2, targetLevel * BRICK_H + (draggedPartData.type === 'wheel' ? 0.6 : 0), gz + d/2);
     
     // Doğru yere yakın mı?
     const distToTarget = Math.hypot(gx - targetStep.gx, gz - targetStep.gz);
     
-    if (distToTarget < 1.5) {
-      draggedMesh.material.color.setHex(0x00ff00); // Yeşil yan
+    if (distToTarget < 2.0) {
+      // Doğruysa yeşil yap ve tam hedefe kilitlen (Mıknatıs)
+      draggedMesh.material.color.setHex(0x00ff00); 
       draggedMesh.userData.isSnapped = true;
-      // Tam hedefe kilitlen
       draggedMesh.position.set(
         targetStep.gx + w/2, 
         targetStep.level * BRICK_H + (targetStep.type === 'wheel' ? 0.6 : 0), 
@@ -234,6 +238,7 @@ function updateDraggedPos(e) {
       draggedMesh.userData.gz = targetStep.gz;
       draggedMesh.userData.level = targetStep.level;
     } else {
+      // Yanlış yerdeyse normal rengi ve yarı saydam
       draggedMesh.material.color.set(targetStep.color);
       draggedMesh.userData.isSnapped = false;
       draggedMesh.userData.gx = gx;
@@ -253,11 +258,11 @@ tray.addEventListener('pointerdown', (e) => {
   const currentStep = activeSet.steps[stepIndex];
   const part = getPartById(currentStep.partId);
   
-  // Sürüklenen parça için bağımsız materyal (önbelleği bozmamak için)
+  // Sürüklenen parça için özel materyal
   const dragMat = new THREE.MeshStandardMaterial({ 
     color: currentStep.color, 
     transparent: true, 
-    opacity: 0.9 
+    opacity: 0.85 
   });
   
   draggedPartData = { ...currentStep };
@@ -265,13 +270,11 @@ tray.addEventListener('pointerdown', (e) => {
   draggedMesh.castShadow = true;
   scene.add(draggedMesh);
   
-  // Drag düzlemini mevcut kat hizasına getir (böylece doğru seviyede süzülür)
-  dragPlane.constant = -(currentStep.level * BRICK_H);
-  
   controls.enabled = false;
-  
   document.body.style.cursor = 'grabbing';
   tray.style.cursor = 'grabbing';
+  
+  // Tıklar tıklamaz parçayı fare pozisyonuna getir
   updateDraggedPos(e);
 });
 
@@ -289,6 +292,7 @@ window.addEventListener('pointerup', (e) => {
   tray.style.cursor = 'grab';
   
   if (draggedMesh.userData.isSnapped) {
+    // Doğru yere bırakıldı
     placePart(draggedMesh.userData);
     scene.remove(draggedMesh);
     draggedMesh.geometry.dispose();
@@ -297,6 +301,7 @@ window.addEventListener('pointerup', (e) => {
     draggedPartData = null;
     advanceStep();
   } else {
+    // Yanlış yere bırakıldı, parçayı yok et
     scene.remove(draggedMesh);
     draggedMesh.geometry.dispose();
     draggedMesh.material.dispose();
@@ -305,7 +310,7 @@ window.addEventListener('pointerup', (e) => {
   }
 });
 
-/* SERBEST MOD */
+/* SERBEST MOD TIKLAMA */
 let downX=0, downY=0, downT=0, moved=false;
 canvas.addEventListener('pointerdown', e => { downX=e.clientX; downY=e.clientY; downT=performance.now(); moved=false; });
 canvas.addEventListener('pointermove', e => { if(Math.hypot(e.clientX-downX, e.clientY-downY) > 6) moved = true; });
@@ -357,6 +362,7 @@ function updateGuideUI(){
     const colorName = (COLORS.find(c => c.hex === s.color) || { name:'Özel' }).name;
     tray.style.display = 'flex';
     tray.style.cursor = 'grab';
+    tray.style.touchAction = 'none'; // Mobilde sürüklemeyi engellemesin
     tray.innerHTML = `
       <div style="font-size:28px; margin-bottom:4px; pointer-events:none;">${part.type==='wheel'?'🛞':(part.type==='slope'?'📐':'🧱')}</div>
       <div style="font-weight:700; pointer-events:none;">${part.label}</div>
