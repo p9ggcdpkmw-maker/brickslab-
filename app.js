@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const SET_IDS = ['mini-ev', 'kule', 'orkide']; // Orkide eklendi!
+const SET_IDS = ['mini-ev', 'kule', 'orkide'];
 
 let PARTS = [];
 let COLORS = [];
@@ -40,6 +40,10 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
+// IŞIK PATLAMASINI ÖNLEYEN AYAR (Tone Mapping)
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
@@ -48,8 +52,8 @@ controls.maxDistance = 60;
 controls.maxPolarAngle = Math.PI/2 - 0.03;
 controls.target.set(0, 1.5, 0);
 
-scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x2a2f3a, 1.1));
-const sun = new THREE.DirectionalLight(0xffffff, 2.0);
+scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x2a2f3a, 1.2));
+const sun = new THREE.DirectionalLight(0xffffff, 1.5); // Işık şiddeti düşürüldü
 sun.position.set(18, 30, 14);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -77,7 +81,7 @@ function getMaterial(color){
   return matCache.get(color);
 }
 
-// GELİŞMİŞ GEOMETRİ ÜRETİCİ (Yuvarlak, Eğimli, Yaprak, Çiçek destekli)
+// GELİŞMİŞ GEOMETRİ ÜRETİCİ (Düzeltildi)
 function buildGeometry(w, d, height, type = 'brick'){
   const k = `${w}x${d}x${height}x${type}`;
   if(geoCache.has(k)) return geoCache.get(k);
@@ -95,30 +99,28 @@ function buildGeometry(w, d, height, type = 'brick'){
       stud.translate(0, height + 0.085, 0);
       parts.push(stud);
     } else {
-       // Çiçek orta noktası (küçük sarı yuvarlak)
-       const center = new THREE.CylinderGeometry(r*0.3, r*0.3, height+0.1, 8);
-       center.translate(0, height/2, 0);
+       // Çiçek: Ortası sarı, dışı yuvarlak
+       const center = new THREE.CylinderGeometry(r*0.3, r*0.3, height+0.05, 8);
+       center.translate(0, height/2 + 0.025, 0);
        parts.push(center);
     }
   } 
   else if (type === 'leaf') {
-    // Basit yaprak şekli (Ezilmiş ve uzatılmış küre)
-    const leafGeo = new THREE.SphereGeometry(w * STUD * 0.6, 8, 8);
-    leafGeo.scale(1, 0.2, d * 0.8);
-    leafGeo.translate(0, height/2, d*STUD*0.3);
+    // İnce ve uzun yaprak (Daha zarif görünüm)
+    const leafGeo = new THREE.CylinderGeometry(0.1, w * STUD * 0.4, height, 6);
+    leafGeo.scale(1, 1, 2.5);
+    leafGeo.rotateX(Math.PI / 8); // Hafif yukarı baksın
+    leafGeo.translate(0, height/2, d * STUD * 0.3);
     parts.push(leafGeo);
   }
   else if (type === 'slope') {
-    // Eğimli tuğla
     const body = new THREE.BoxGeometry(w*STUD, height, d*STUD);
     body.translate(0, height/2, 0);
-    // Üst kısmı eğmek için vertexleri değiştirmek yerine basit görsel:
     parts.push(body);
     const slopeGeo = new THREE.BoxGeometry(w*STUD, height, d*STUD * 0.5);
     slopeGeo.translate(0, height + height/4, -d*STUD * 0.25);
     slopeGeo.rotateX(Math.PI / 4);
     parts.push(slopeGeo);
-    // Studlar
     for(let i=0; i<w; i++){
       const stud = new THREE.CylinderGeometry(0.24, 0.24, 0.17, 14);
       stud.translate((i - w/2 + 0.5) * STUD, height + 0.085, -d*STUD * 0.3);
@@ -126,7 +128,6 @@ function buildGeometry(w, d, height, type = 'brick'){
     }
   }
   else {
-    // Standart tuğla/plaka
     const body = new THREE.BoxGeometry(w*STUD, height, d*STUD);
     body.translate(0, height/2, 0);
     parts.push(body);
@@ -146,7 +147,7 @@ function buildGeometry(w, d, height, type = 'brick'){
 }
 
 const getPartById = id => PARTS.find(p => p.id === id);
-const partHeight = p => p.type === 'plate' ? PLATE_H : (p.type === 'flower' ? 0.3 : (p.type === 'leaf' ? 0.1 : BRICK_H));
+const partHeight = p => p.type === 'plate' ? PLATE_H : (p.type === 'flower' ? 0.4 : (p.type === 'leaf' ? 0.1 : BRICK_H));
 
 const bricks = new THREE.Group();
 scene.add(bricks);
