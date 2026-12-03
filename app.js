@@ -68,6 +68,7 @@ scene.add(grid);
 const geoCache = new Map();
 const matCache = new Map();
 
+// Materyal önbelleği (Sadece yerleşen parçalar için)
 function getMaterial(color){
   if(!matCache.has(color)) matCache.set(color, new THREE.MeshStandardMaterial({ color, roughness:0.38, metalness:0.04 }));
   return matCache.get(color);
@@ -184,13 +185,13 @@ function placePart({ partId, gx, gz, level, color }){
 
 function clearAll(){ [...bricks.children].forEach(m => bricks.remove(m)); occupied.clear(); history.length = 0; }
 
-/* ============================================================
-   SÜRÜKLE & BIRAK (DRAG & DROP) SİSTEMİ
-   ============================================================ */
+/* SÜRÜKLE BIRAK SİSTEMİ */
 let draggedPartData = null;
 let draggedMesh = null;
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
+const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const intersectPoint = new THREE.Vector3();
 
 function setPointer(e){
   const r = renderer.domElement.getBoundingClientRect();
@@ -198,44 +199,32 @@ function setPointer(e){
   pointer.y = -((e.clientY - r.top) / r.height) * 2 + 1;
 }
 
-// Fare hareket ettiğinde parçayı 3D uzayda takip ettir
 function updateDraggedPos(e) {
   if (!draggedMesh) return;
   setPointer(e);
   raycaster.setFromCamera(pointer, camera);
-  const objs = bricks.children.concat([groundMesh]);
-  const hits = raycaster.intersectObjects(objs, false);
   
-  if (hits.length > 0) {
-    const hit = hits[0];
-    let level = 0, cx = 0, cz = 0;
-    
-    if(hit.object === groundMesh){
-      level = 0;
-      cx = Math.floor(hit.point.x);
-      cz = Math.floor(hit.point.z);
-    } else {
-      const b = hit.object.userData;
-      level = b.level + 1;
-      cx = Math.min(Math.max(Math.floor(hit.point.x), b.gx), b.gx + b.w - 1);
-      cz = Math.min(Math.max(Math.floor(hit.point.z), b.gz), b.gz + b.d - 1);
-    }
+  if (raycaster.ray.intersectPlane(dragPlane, intersectPoint)) {
+    let cx = Math.floor(intersectPoint.x);
+    let cz = Math.floor(intersectPoint.z);
     
     const { w, d } = { w: draggedPartData.w, d: draggedPartData.d };
-    const gx = cx - Math.floor((w-1)/2);
-    const gz = cz - Math.floor((d-1)/2);
+    let gx = cx - Math.floor((w-1)/2);
+    let gz = cz - Math.floor((d-1)/2);
     
-    draggedMesh.position.set(gx + w/2, level * BRICK_H + (draggedPartData.type === 'wheel' ? 0.6 : 0), gz + d/2);
-    
-    // Doğru hedefe olan mesafeyi kontrol et
     const targetStep = activeSet.steps[stepIndex];
-    const distToTarget = Math.hypot(gx - targetStep.gx, gz - targetStep.gz);
-    const levelMatch = level === targetStep.level;
+    const targetLevel = targetStep.level;
     
-    // Hedefe yeterince yakınsa (mıknatıs efekti)
-    if (distToTarget < 1.5 && levelMatch) {
+    // Parçayı fareye yapıştır
+    draggedMesh.position.set(gx + w/2, targetLevel * BRICK_H + (draggedPartData.type === 'wheel' ? 0.6 : 0), gz + d/2);
+    
+    // Doğru yere yakın mı?
+    const distToTarget = Math.hypot(gx - targetStep.gx, gz - targetStep.gz);
+    
+    if (distToTarget < 1.5) {
       draggedMesh.material.color.setHex(0x00ff00); // Yeşil yan
       draggedMesh.userData.isSnapped = true;
+      // Tam hedefe kilitlen
       draggedMesh.position.set(
         targetStep.gx + w/2, 
         targetStep.level * BRICK_H + (targetStep.type === 'wheel' ? 0.6 : 0), 
@@ -245,36 +234,47 @@ function updateDraggedPos(e) {
       draggedMesh.userData.gz = targetStep.gz;
       draggedMesh.userData.level = targetStep.level;
     } else {
-      draggedMesh.material = getMaterial(targetStep.color);
-      draggedMesh.material.transparent = true;
-      draggedMesh.material.opacity = 0.7;
+      draggedMesh.material.color.set(targetStep.color);
       draggedMesh.userData.isSnapped = false;
+      draggedMesh.userData.gx = gx;
+      draggedMesh.userData.gz = gz;
+      draggedMesh.userData.level = targetLevel;
     }
   }
 }
 
-// Tepsideki kutuya basıldığında sürüklemeyi başlat
-document.getElementById('trayItem').addEventListener('pointerdown', (e) => {
+const tray = document.getElementById('trayItem');
+
+tray.addEventListener('pointerdown', (e) => {
   if (mode !== 'guide' || !activeSet || stepIndex >= activeSet.steps.length) return;
-  e.preventDefault(); // Sayfanın kaymasını engelle
+  e.preventDefault();
+  e.stopPropagation();
   
   const currentStep = activeSet.steps[stepIndex];
   const part = getPartById(currentStep.partId);
-  const h = partHeight(part);
+  
+  // Sürüklenen parça için bağımsız materyal (önbelleği bozmamak için)
+  const dragMat = new THREE.MeshStandardMaterial({ 
+    color: currentStep.color, 
+    transparent: true, 
+    opacity: 0.9 
+  });
   
   draggedPartData = { ...currentStep };
-  draggedMesh = new THREE.Mesh(buildGeometry(part.w, part.d, h, part.type), getMaterial(currentStep.color));
+  draggedMesh = new THREE.Mesh(buildGeometry(part.w, part.d, partHeight(part), part.type), dragMat);
   draggedMesh.castShadow = true;
   scene.add(draggedMesh);
   
-  controls.enabled = false; // Sürüklerken kamerayı kilitle
-  updateDraggedPos(e);
+  // Drag düzlemini mevcut kat hizasına getir (böylece doğru seviyede süzülür)
+  dragPlane.constant = -(currentStep.level * BRICK_H);
   
-  // İmleci "tut" olarak değiştir
+  controls.enabled = false;
+  
   document.body.style.cursor = 'grabbing';
+  tray.style.cursor = 'grabbing';
+  updateDraggedPos(e);
 });
 
-// Pencere üzerinde hareketi dinle (HTML'den Canvas'a geçişi kaçırmamak için)
 window.addEventListener('pointermove', (e) => {
   if (draggedMesh) {
     e.preventDefault();
@@ -282,31 +282,30 @@ window.addEventListener('pointermove', (e) => {
   }
 });
 
-// Bırakıldığında
 window.addEventListener('pointerup', (e) => {
   if (!draggedMesh) return;
   controls.enabled = true;
   document.body.style.cursor = 'default';
+  tray.style.cursor = 'grab';
   
   if (draggedMesh.userData.isSnapped) {
-    // Başarıyla yerleşti
     placePart(draggedMesh.userData);
     scene.remove(draggedMesh);
+    draggedMesh.geometry.dispose();
+    draggedMesh.material.dispose();
     draggedMesh = null;
     draggedPartData = null;
     advanceStep();
   } else {
-    // Yanlış yere bırakıldı, parçayı sil
     scene.remove(draggedMesh);
+    draggedMesh.geometry.dispose();
+    draggedMesh.material.dispose();
     draggedMesh = null;
     draggedPartData = null;
   }
 });
 
-
-/* ============================================================
-   SERBEST MOD TIKLAMA
-   ============================================================ */
+/* SERBEST MOD */
 let downX=0, downY=0, downT=0, moved=false;
 canvas.addEventListener('pointerdown', e => { downX=e.clientX; downY=e.clientY; downT=performance.now(); moved=false; });
 canvas.addEventListener('pointermove', e => { if(Math.hypot(e.clientX-downX, e.clientY-downY) > 6) moved = true; });
@@ -336,15 +335,12 @@ canvas.addEventListener('pointerup', e => {
   }
 });
 
-
-/* ============================================================
-   KİTAPÇIK MANTIĞI
-   ============================================================ */
+/* KİTAPÇIK MANTIĞI */
 function advanceStep(){
   stepIndex++;
   if(stepIndex >= activeSet.steps.length){
     document.getElementById('stepInfo').textContent = '🎉 Tamamlandı!';
-    document.getElementById('trayItem').style.display = 'none';
+    tray.style.display = 'none';
   } else {
     updateGuideUI();
   }
@@ -359,14 +355,13 @@ function updateGuideUI(){
   if (s) {
     const part = getPartById(s.partId);
     const colorName = (COLORS.find(c => c.hex === s.color) || { name:'Özel' }).name;
-    const trayItem = document.getElementById('trayItem');
-    trayItem.style.display = 'flex';
-    trayItem.style.cursor = 'grab';
-    trayItem.innerHTML = `
-      <div style="font-size:28px; margin-bottom:4px">${part.type==='wheel'?'🛞':(part.type==='slope'?'📐':'🧱')}</div>
-      <div style="font-weight:700">${part.label}</div>
-      <div style="font-size:11px; color:${s.color}; margin-top:2px">${colorName}</div>
-      <div style="font-size:10px; color:#8b9cb3; margin-top:6px">(Tut & Sahneye Sürükle)</div>
+    tray.style.display = 'flex';
+    tray.style.cursor = 'grab';
+    tray.innerHTML = `
+      <div style="font-size:28px; margin-bottom:4px; pointer-events:none;">${part.type==='wheel'?'🛞':(part.type==='slope'?'📐':'🧱')}</div>
+      <div style="font-weight:700; pointer-events:none;">${part.label}</div>
+      <div style="font-size:11px; color:${s.color}; margin-top:2px; pointer-events:none;">${colorName}</div>
+      <div style="font-size:10px; color:#8b9cb3; margin-top:6px; pointer-events:none;">(Tut & Sahneye Sürükle)</div>
     `;
   }
 }
