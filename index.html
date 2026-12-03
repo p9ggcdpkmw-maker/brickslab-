@@ -118,15 +118,17 @@
   </aside>
 
   <aside class="panel right" id="guidePanel" hidden>
-    <h3>Set Seç</h3>
-    <select id="setSelector"></select>
+    <h3>Poşetten Çıkan Parça</h3>
+    <select id="setSelector" style="margin-bottom:10px;"></select>
     <div class="progress"><div id="progressBar"></div></div>
-    <div id="stepInfo">Adım 1 / 0</div>
-    <div id="stepPiece">—</div>
+    <div id="stepInfo">Parça 1 / 0</div>
+    
+    <!-- Parça Tepsisi -->
+    <div id="trayItem" style="background:#18202b; border:1px dashed #3a4a60; border-radius:10px; padding:12px; text-align:center; margin:10px 0; display:flex; flex-direction:column; align-items:center;">
+    </div>
+
     <div class="guideBtns">
-      <button id="resetGuide">↺</button>
-      <button id="prevStep">◀</button>
-      <button id="nextStep">▶</button>
+      <button id="resetGuide" style="width:100%">↺ Baştan Başla</button>
     </div>
   </aside>
 
