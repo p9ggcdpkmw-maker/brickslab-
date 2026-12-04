@@ -2,120 +2,130 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <title>BrickLab — Kitapçık Modu</title>
 <style>
-  *{box-sizing:border-box}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;overflow:hidden;background:#1b1f27;color:#222;
-    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-  a{color:inherit}
-  .bar{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;gap:10px;align-items:center;
-    padding:8px 14px;background:#0b0e13;color:#c3d0e2;font-size:12px}
-  .bar b{font-size:14px}
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+  .bar{position:fixed;top:0;left:0;right:0;height:42px;z-index:50;display:flex;gap:8px;align-items:center;
+    padding:0 10px;background:#0b0e13;color:#c3d0e2;font-size:12px;white-space:nowrap}
+  .bar b{font-size:13px}
   .bar .sp{flex:1}
+  .bar .nm{overflow:hidden;text-overflow:ellipsis;min-width:0}
   .bar button,.bar a{background:#151b25;border:1px solid #232c3a;color:#c3d0e2;padding:6px 10px;
     border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none}
-  #stage{position:fixed;inset:38px 0 0 0;display:flex;align-items:center;justify-content:center;
-    background:radial-gradient(circle at 50% 30%,#3a4150,#1b1f27 70%)}
-  .scene{display:none;width:100%;height:100%;align-items:center;justify-content:center;flex-direction:column;gap:18px}
+  .bar button.on{background:#ffd500;color:#222;border-color:#ffd500}
+  #stage{position:fixed;inset:42px 0 0 0;background:radial-gradient(circle at 50% 30%,#3a4150,#1b1f27 70%)}
+  .scene{display:none;position:absolute;inset:0;align-items:center;justify-content:center;flex-direction:column;gap:18px}
   .scene.on{display:flex}
-  .msg{color:#e8eef6;font-size:14px;text-align:center;min-height:20px}
+  .msg{color:#e8eef6;font-size:14px;text-align:center;min-height:20px;padding:0 12px}
   .btn{background:#ffd500;color:#222;border:0;border-radius:10px;padding:10px 20px;font-weight:800;
     font-size:14px;cursor:pointer;box-shadow:0 4px 0 #b39500}
   .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #b39500}
   .btn[disabled]{opacity:.4;pointer-events:none}
+  .btn.sec{background:#e8eef6;box-shadow:0 4px 0 #8b9cb3}
 
   /* KUTU */
-  .box{position:relative;width:min(560px,86vw);height:min(340px,52vw);perspective:1400px}
-  .box .base{position:absolute;inset:40px 0 0 0;background:#c91a09;border-radius:6px;
-    box-shadow:0 30px 50px #000a;display:flex;align-items:center;justify-content:center;overflow:hidden}
-  .box .base img{width:70%;filter:drop-shadow(0 8px 10px #0006)}
-  .box .inside{position:absolute;inset:44px 10px 0 10px;background:#7a1006;border-radius:4px;
-    display:flex;gap:14px;align-items:center;justify-content:center;opacity:0;transition:opacity .6s .4s}
-  .box .lid{position:absolute;inset:0 0 0 0;background:linear-gradient(#e02a15,#c91a09);border-radius:8px;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;
+  .box{position:relative;width:min(560px,86vw);height:min(340px,60vw);perspective:1400px}
+  .box .base{position:absolute;inset:40px 0 0 0;background:#c91a09;border-radius:6px;box-shadow:0 30px 50px #000a}
+  .box .inside{position:absolute;inset:44px 10px 0 10px;background:#7a1006;border-radius:4px;opacity:0;transition:opacity .6s .4s}
+  .box .lid{position:absolute;inset:0;background:linear-gradient(#e02a15,#c91a09);border-radius:8px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;gap:4px;
     transform-origin:50% 100%;transition:transform 1.2s cubic-bezier(.5,0,.2,1),opacity .6s 1s;
-    box-shadow:0 10px 30px #0008;overflow:hidden}
+    box-shadow:0 10px 30px #0008;overflow:hidden;cursor:pointer}
   .lid img{height:58%;width:auto;filter:drop-shadow(0 10px 12px #0007)}
-  .lid h1{margin:6px 0 0;font-size:24px;letter-spacing:1px}
+  .lid h1{margin:0;font-size:clamp(16px,4vw,24px);letter-spacing:1px;text-align:center}
   .lid small{opacity:.85}
   .box.open .lid{transform:translateY(-70px) rotateX(70deg) scale(.96);opacity:0;pointer-events:none}
   .box.open .inside{opacity:1}
   .bagrow{display:flex;gap:26px;flex-wrap:wrap;justify-content:center}
-  .bag{position:relative;width:120px;height:150px;cursor:pointer;transition:transform .2s}
+  .bag{position:relative;width:110px;height:140px;cursor:pointer;transition:transform .2s}
   .bag:hover{transform:translateY(-6px) rotate(-2deg)}
   .bag .body{position:absolute;inset:14px 0 0 0;border-radius:10px 10px 14px 14px;
     background:linear-gradient(135deg,#ffffff66,#ffffff1a);border:2px solid #ffffff88;overflow:hidden;
-    display:flex;flex-wrap:wrap;gap:3px;align-content:center;justify-content:center;padding:8px;
-    backdrop-filter:blur(2px)}
-  .bag .body img{width:30px;height:30px;object-fit:contain;opacity:.9}
-  .bag .top{position:absolute;left:0;right:0;top:0;height:20px;background:#ffffff99;
+    display:flex;flex-wrap:wrap;gap:3px;align-content:center;justify-content:center;padding:8px}
+  .bag .body img{width:28px;height:28px;object-fit:contain;opacity:.9}
+  .bag .tp{position:absolute;left:0;right:0;top:0;height:20px;background:#ffffff99;
     clip-path:polygon(0 100%,5% 0,10% 100%,15% 0,20% 100%,25% 0,30% 100%,35% 0,40% 100%,45% 0,50% 100%,55% 0,60% 100%,65% 0,70% 100%,75% 0,80% 100%,85% 0,90% 100%,95% 0,100% 100%);
     transition:transform .8s,opacity .8s}
   .bag .num{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);background:#ffd500;
     border-radius:99px;width:30px;height:30px;line-height:30px;text-align:center;font-weight:800}
   .bag.done{opacity:.35;pointer-events:none}
   .bag.opening{animation:shake .5s 2}
-  .bag.opening .top{transform:translateY(-40px) rotate(-14deg);opacity:0}
+  .bag.opening .tp{transform:translateY(-40px) rotate(-14deg);opacity:0}
   @keyframes shake{25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
 
-  /* KASE */
+  /* KASE (döküm sahnesi) */
   .bowlwrap{position:relative;width:min(680px,92vw);height:340px}
   .bowl{position:absolute;left:0;right:0;bottom:0;height:260px;background:linear-gradient(#e9eef5,#b9c2cf);
     border-radius:0 0 340px 340px/0 0 240px 240px;box-shadow:inset 0 14px 30px #0006,0 20px 30px #000a;overflow:hidden}
-  .bowl .fill{position:absolute;inset:18px 30px 24px;display:flex;flex-wrap:wrap;gap:6px;
-    align-content:flex-end;justify-content:center}
-  .chip{position:relative;width:52px;height:52px;animation:drop .7s both}
-  .chip img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 3px #0006)}
-  .chip i{position:absolute;right:-2px;bottom:-2px;background:#222;color:#fff;font-style:normal;
-    font-size:11px;font-weight:800;border-radius:99px;padding:1px 6px}
+  .bowl .fill{position:absolute;inset:18px 30px 24px;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-end;justify-content:center}
+  .chipd{position:relative;width:48px;height:48px;animation:drop .7s both}
+  .chipd img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 3px #0006)}
+  .chipd i{position:absolute;right:-2px;bottom:-2px;background:#222;color:#fff;font-style:normal;font-size:10px;font-weight:800;border-radius:99px;padding:1px 5px}
   @keyframes drop{from{transform:translateY(-260px) rotate(120deg);opacity:0}to{transform:none;opacity:1}}
   .pouring{position:absolute;left:50%;top:-10px;width:110px;height:130px;transform:translateX(-50%) rotate(150deg);
-    background:linear-gradient(135deg,#ffffff88,#ffffff22);border:2px solid #fff9;border-radius:10px;
-    transition:transform 1s,opacity .8s .8s}
+    background:linear-gradient(135deg,#ffffff88,#ffffff22);border:2px solid #fff9;border-radius:10px;transition:transform 1s,opacity .8s}
 
-  /* KİTAPÇIK */
-  .spread{position:relative;display:grid;grid-template-columns:1fr 1fr;width:min(1100px,96vw);
-    height:min(640px,calc(100vh - 140px));perspective:2600px;background:#d8d2c4;
-    border-radius:6px;box-shadow:0 30px 70px #000c}
+  /* YAPIM SAHNESİ */
+  #sBuild{flex-direction:column;gap:0;align-items:stretch;justify-content:flex-start}
+  #cvwrap{position:relative;flex:1;min-height:0;background:#fbf8f0}
+  #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+  #stat{position:absolute;left:10px;top:8px;background:#fffc;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;color:#333;pointer-events:none}
+  #tray{flex:none;height:128px;background:linear-gradient(#cfd6e0,#aeb8c6);border-top:3px solid #8b97a8;
+    box-shadow:inset 0 10px 20px #0003;display:flex;gap:8px;align-items:center;overflow-x:auto;overflow-y:hidden;
+    padding:10px 12px;border-radius:26px 26px 0 0}
+  .chip{position:relative;flex:none;width:84px;height:100px;background:#fff;border:2px solid #4a5568;border-radius:12px;
+    padding:4px;text-align:center;cursor:grab;touch-action:pan-x;user-select:none;-webkit-user-select:none;transition:box-shadow .15s}
+  .chip img{width:100%;height:68px;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
+  .chip b{display:block;font-size:13px;pointer-events:none}
+  .chip small{display:block;font-size:9px;color:#666;pointer-events:none}
+  .chip.zero{opacity:.25;pointer-events:none}
+  .chip.need{box-shadow:0 0 0 3px #ffd500,0 0 12px #ffd500}
+  #ghost{position:fixed;width:84px;height:84px;margin:-42px 0 0 -42px;pointer-events:none;z-index:200;display:none;
+    filter:drop-shadow(0 8px 8px #0006)}
+  #toast{position:fixed;left:50%;top:56px;transform:translateX(-50%);background:#222e;color:#fff;padding:8px 16px;
+    border-radius:99px;font-size:13px;z-index:300;opacity:0;transition:.25s;pointer-events:none;max-width:92vw;text-align:center}
+  #toast.show{opacity:1}
+
+  /* KİTAPÇIK (üst katman) */
+  #book{position:fixed;inset:42px 0 0 0;z-index:120;background:#000b;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+  #book.on{display:flex}
+  .spread{position:relative;display:grid;grid-template-columns:1fr 1fr;width:min(1000px,96vw);
+    height:min(600px,calc(100vh - 150px));perspective:2600px;background:#d8d2c4;border-radius:6px;box-shadow:0 30px 70px #000c}
   .spread:before{content:"";position:absolute;left:50%;top:0;bottom:0;width:30px;transform:translateX(-50%);
     background:linear-gradient(90deg,#0000,#0003 45%,#0005 50%,#0003 55%,#0000);z-index:5;pointer-events:none}
   .page{position:relative;background:#fbf8f0;overflow:hidden}
   .page.l{border-radius:6px 0 0 6px;background:linear-gradient(90deg,#fbf8f0 85%,#e6e0d2)}
   .page.r{border-radius:0 6px 6px 0;background:linear-gradient(270deg,#fbf8f0 85%,#e6e0d2)}
-  .stepno{position:absolute;left:22px;top:12px;font-size:64px;font-weight:900;color:#c91a09;line-height:1}
+  .stepno{position:absolute;left:18px;top:10px;font-size:clamp(36px,7vw,64px);font-weight:900;color:#c91a09;line-height:1}
+  .bagno{position:absolute;right:14px;top:14px;font-size:11px;color:#888}
   .pn{position:absolute;bottom:8px;font-size:11px;color:#777}
-  .page.l .pn{left:18px}.page.r .pn{right:18px}
-  .callout{position:absolute;left:22px;right:22px;top:100px;bottom:50px;display:flex;flex-wrap:wrap;
-    gap:14px;align-content:flex-start}
-  .callout .cell{position:relative;width:110px;border:2px solid #222;border-radius:10px;background:#fff;
-    padding:6px 4px 4px;text-align:center;cursor:pointer;transition:.15s}
-  .callout .cell:hover{background:#fff3b0}
-  .callout .cell img{width:84px;height:84px;object-fit:contain}
-  .callout .cell b{display:block;font-size:18px}
-  .callout .cell.gone{opacity:.25;text-decoration:line-through;pointer-events:none}
-  .callout .cell small{display:block;font-size:10px;color:#666}
-  #cv{position:absolute;inset:0;width:100%;height:100%}
-  .hintbar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:11px;color:#666;
-    white-space:nowrap}
+  .page.l .pn{left:16px}.page.r .pn{right:16px}
+  .callout{position:absolute;left:14px;right:14px;top:min(100px,16vw);bottom:30px;display:flex;flex-wrap:wrap;gap:10px;align-content:flex-start;overflow:auto}
+  .cell{width:clamp(66px,18vw,104px);border:2px solid #222;border-radius:10px;background:#fff;padding:4px;text-align:center}
+  .cell img{width:100%;aspect-ratio:1;object-fit:contain}
+  .cell b{display:block;font-size:15px}
+  .pic{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:14px 8px 26px}
   .leaf{position:absolute;top:0;bottom:0;width:50%;transform-style:preserve-3d;z-index:6;pointer-events:none;
     transition:transform .9s cubic-bezier(.45,.05,.3,1)}
   .leaf.next{left:50%;transform-origin:left center}
   .leaf.prev{left:0;transform-origin:right center}
-  .leaf .f,.leaf .b{position:absolute;inset:0;backface-visibility:hidden;overflow:hidden;background:#fbf8f0}
+  .leaf .f,.leaf .b{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;background:#fbf8f0}
   .leaf .b{transform:rotateY(180deg)}
-  .leaf .f img,.leaf .b img{width:100%;height:100%;object-fit:cover}
-  .leaf .f:after,.leaf .b:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0003,#0000 40%)}
-  .ctrl{display:flex;gap:10px;align-items:center}
-  .ctrl .btn.sec{background:#e8eef6;box-shadow:0 4px 0 #8b9cb3}
-  #prog{color:#c3d0e2;font-size:12px;min-width:150px;text-align:center}
+  .leaf .f:after,.leaf .b:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0003,#0000 40%);pointer-events:none}
+  .bctrl{display:flex;gap:10px;align-items:center;color:#c3d0e2;font-size:12px}
+  .bctrl .btn{padding:8px 14px;font-size:13px}
 </style>
 </head>
 <body>
 <div class="bar">
-  <b>🧱 BrickLab · Kitapçık Modu</b><span id="setname"></span>
+  <b>🧱 Kitapçık Modu</b><span class="nm" id="setname"></span>
   <span class="sp"></span>
-  <a href="index.html">← Serbest Mod</a>
+  <button id="hintBtn" style="display:none">💡 İpucu</button>
+  <button id="bookBtn" style="display:none">📖 Kitapçık</button>
+  <a href="index.html">←</a>
 </div>
 
 <div id="stage">
@@ -123,37 +133,44 @@
 
   <div class="scene" id="sBox">
     <div class="box" id="box">
-      <div class="base"><div class="inside" id="inside"></div></div>
-      <div class="lid"><img id="cover" alt=""><h1 id="boxtitle"></h1><small id="boxsub"></small></div>
+      <div class="base"><div class="inside"></div></div>
+      <div class="lid" id="lid"><img id="cover" alt=""><h1 id="boxtitle"></h1><small id="boxsub"></small></div>
     </div>
-    <div class="msg" id="boxmsg">Kutuyu açmak için tıkla.</div>
+    <div class="msg" id="boxmsg">Kutuyu açmak için dokun.</div>
     <button class="btn" id="openBox">Kutuyu aç</button>
   </div>
 
   <div class="scene" id="sBags">
-    <div class="msg">Sıradaki poşeti seç ve aç.</div>
+    <div class="msg" id="bagmsg">Sıradaki poşeti seç ve aç.</div>
     <div class="bagrow" id="bagrow"></div>
   </div>
 
   <div class="scene" id="sBowl">
     <div class="msg" id="bowlmsg"></div>
     <div class="bowlwrap"><div class="pouring" id="pouring"></div><div class="bowl"><div class="fill" id="fill"></div></div></div>
-    <button class="btn" id="toBook" disabled>Kitapçığı aç</button>
+    <button class="btn" id="toBuild" disabled>Yapıma başla</button>
   </div>
 
-  <div class="scene" id="sBook">
-    <div class="spread" id="spread">
-      <div class="page l"><div class="stepno" id="stepno"></div><div class="callout" id="callout"></div><div class="pn" id="pnl"></div></div>
-      <div class="page r"><canvas id="cv"></canvas><div class="pn" id="pnr"></div></div>
-    </div>
-    <div class="ctrl">
-      <button class="btn sec" id="prevBtn">◀ Önceki sayfa</button>
-      <span id="prog"></span>
-      <button class="btn" id="placeBtn">Parçayı yerleştir</button>
-      <button class="btn sec" id="nextBtn">Sonraki sayfa ▶</button>
-    </div>
+  <div class="scene" id="sBuild">
+    <div id="cvwrap"><canvas id="cv"></canvas><div id="stat"></div></div>
+    <div id="tray"></div>
   </div>
 </div>
+
+<div id="book">
+  <div class="spread" id="spread">
+    <div class="page l" id="pl"></div>
+    <div class="page r" id="pr"></div>
+  </div>
+  <div class="bctrl">
+    <button class="btn sec" id="prevBtn">◀</button>
+    <span id="bprog"></span>
+    <button class="btn sec" id="nextBtn">▶</button>
+    <button class="btn" id="closeBook">Kapat ✕</button>
+  </div>
+</div>
+<img id="ghost" alt="">
+<div id="toast"></div>
 
 <script type="importmap">
 { "imports": {
@@ -163,21 +180,23 @@
 <script type="module">
 import * as THREE from 'three';
 import { LDrawLoader } from 'three/addons/loaders/LDrawLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const MODEL = new URLSearchParams(location.search).get('model') || '6650-1';
-const SCALE = 0.02;
+const SCALE = 0.02, SNAP = 0.75;
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ease = t => 1 - Math.pow(1 - t, 3);
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 1800); }
 
-/* ---------- MPD ayrıştırma: ana dosya adımları ---------- */
+/* ---------- MPD ---------- */
 const text = await (await fetch(`./models/${MODEL}.mpd`)).text();
 const lines = text.split(/\r?\n/);
 const fileIdx = lines.map((l, i) => l.startsWith('0 FILE ') ? i : -1).filter(i => i >= 0);
-const subfiles = lines.slice(fileIdx[1] ?? lines.length).join('\n');         // gömülü alt modeller
 const mainEnd = fileIdx[1] ?? lines.length;
-const title = (lines[fileIdx[0]].slice(7).replace(/\.ldr$/i, '').replace(/^\d+-?\d*\s*-\s*/, '')) || MODEL;
-$('setname').textContent = '· ' + MODEL + ' ' + title;
+const subfiles = lines.slice(mainEnd).join('\n');
+const title = lines[fileIdx[0]].slice(7).replace(/\.ldr$/i, '').replace(/^\d+-?\d*\s*-\s*/, '') || MODEL;
+$('setname').textContent = MODEL + ' · ' + title;
 $('boxtitle').textContent = title; $('boxsub').textContent = `${MODEL} · yapım kitapçığı`;
 
 const steps = [[]];
@@ -185,72 +204,68 @@ for (let i = fileIdx[0] + 1; i < mainEnd; i++) {
   const l = lines[i].trim();
   if (/^0\s+STEP/i.test(l)) { if (steps[steps.length - 1].length) steps.push([]); }
   else if (l.startsWith('1 ')) {
-    const t = l.split(/\s+/); const f = l.split(/\s+/).slice(0, 14).join(' ');
-    const file = l.replace(/^(\S+\s+){14}/, '');
-    steps[steps.length - 1].push({ color: +t[1], pos: t.slice(2, 5).map(Number), mat: t.slice(5, 14).map(Number), file, raw: l });
+    const t = l.split(/\s+/);
+    steps[steps.length - 1].push({ color: +t[1], file: l.replace(/^(\S+\s+){14}/, ''), raw: l });
   }
 }
 if (!steps[steps.length - 1].length) steps.pop();
-
-/* poşet = ardışık adımların gruplanması (~eşit parça sayısı) */
 const totalParts = steps.flat().length;
 const BAGS = Math.max(1, Math.min(4, Math.round(steps.length / 3)));
 const bags = Array.from({ length: BAGS }, () => ({ steps: [] }));
 { let acc = 0, b = 0;
-  steps.forEach((s, i) => {
-    bags[b].steps.push(i); acc += s.length;
-    if (b < BAGS - 1 && acc >= totalParts * (b + 1) / BAGS) b++;
-  });
-}
+  steps.forEach((s, i) => { bags[b].steps.push(i); acc += s.length; if (b < BAGS - 1 && acc >= totalParts * (b + 1) / BAGS) b++; }); }
 
-/* ---------- LDraw yükleme ---------- */
+/* ---------- LDraw ---------- */
 const loader = new LDrawLoader();
 loader.setPartsLibraryPath('./ldraw/');
 await loader.preloadMaterials('./ldraw/LDConfig.ldr');
 const mpdOf = line => `0 FILE _p.ldr\n${line}\n${subfiles}\n`;
 const parseLine = line => new Promise((res, rej) => loader.parse(mpdOf(line), res, rej));
-
 const partKey = p => p.file + '|' + p.color;
 const ident = p => `1 ${p.color} 0 0 0 1 0 0 0 1 0 0 0 1 ${p.file}`;
 
-const objs = [];   // her parça için Three nesnesi
-for (let si = 0; si < steps.length; si++) for (const p of steps[si]) {
-  p.obj = await parseLine(p.raw); p.step = si; objs.push(p);
-  $('loadmsg').textContent = `Parçalar yükleniyor… ${objs.length}/${totalParts}`;
-}
-
 /* ---------- Sahne ---------- */
 const cv = $('cv');
-const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0xfbf8f0);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x888899, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(6, 10, 8); scene.add(sun);
 const root = new THREE.Group(); root.rotation.x = Math.PI; root.scale.setScalar(SCALE); scene.add(root);
+const hintGroup = new THREE.Group(); hintGroup.rotation.x = Math.PI; hintGroup.scale.setScalar(SCALE); scene.add(hintGroup);
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+const controls = new OrbitControls(camera, cv);
+controls.enableDamping = true; controls.enablePan = false;
 
-/* tüm model sınırı → sabit kamera */
-const all = new THREE.Group(); objs.forEach(p => all.add(p.obj.clone()));
-all.rotation.x = Math.PI; all.scale.setScalar(SCALE);
-const fullBox = new THREE.Box3().setFromObject(all);
+const objs = [];
+for (let si = 0; si < steps.length; si++) for (const p of steps[si]) {
+  p.obj = await parseLine(p.raw); p.step = si; p.done = false; objs.push(p);
+  root.add(p.obj); root.updateMatrixWorld(true);
+  p.center = new THREE.Box3().setFromObject(p.obj).getCenter(new THREE.Vector3());
+  root.remove(p.obj);
+  $('loadmsg').textContent = `Parçalar yükleniyor… ${objs.length}/${totalParts}`;
+}
+const fullBox = new THREE.Box3(); objs.forEach(p => root.add(p.obj)); root.updateMatrixWorld(true);
+fullBox.setFromObject(root); objs.forEach(p => root.remove(p.obj));
 const center = fullBox.getCenter(new THREE.Vector3());
 const radius = fullBox.getSize(new THREE.Vector3()).length() / 2;
 const camDir = new THREE.Vector3(1, 0.75, 1.1).normalize();
-function resize() {
-  const r = cv.parentElement.getBoundingClientRect();
-  if (!r.width) return;
-  renderer.setSize(r.width, r.height, false);
-  camera.aspect = r.width / r.height;
-  const fov = camera.fov * Math.PI / 180, dist = radius / Math.sin(Math.min(fov / 2, Math.atan(Math.tan(fov / 2) * camera.aspect))) * 0.95;
-  camera.position.copy(center).addScaledVector(camDir, dist); camera.lookAt(center);
-  camera.updateProjectionMatrix(); render();
+function fit(cam, aspect) {
+  const fov = cam.fov * Math.PI / 180;
+  const dist = radius / Math.sin(Math.min(fov / 2, Math.atan(Math.tan(fov / 2) * aspect)));
+  cam.position.copy(center).addScaledVector(camDir, dist); cam.lookAt(center);
 }
-const render = () => renderer.render(scene, camera);
-addEventListener('resize', resize);
+function resize() {
+  const r = $('cvwrap').getBoundingClientRect(); if (!r.width || !r.height) return;
+  renderer.setSize(r.width, r.height, false); camera.aspect = r.width / r.height;
+  camera.updateProjectionMatrix();
+  if (!resize.done) { fit(camera, camera.aspect); controls.target.copy(center); resize.done = true; }
+}
+new ResizeObserver(resize).observe($('cvwrap')); addEventListener('resize', resize);
+(function loop() { controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); })();
 
-/* ---------- Küçük resimler ---------- */
-const tr = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-tr.setSize(160, 160, false);
+/* ---------- Küçük resimler ve adım resimleri ---------- */
+const tr = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); tr.setSize(160, 160, false);
 const ts = new THREE.Scene(); ts.add(new THREE.HemisphereLight(0xffffff, 0x888899, 1.7));
 const tl = new THREE.DirectionalLight(0xffffff, 2); tl.position.set(3, 6, 4); ts.add(tl);
 const tcam = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
@@ -262,155 +277,191 @@ async function thumb(p) {
   const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
   tcam.position.copy(c).addScaledVector(new THREE.Vector3(1, 0.8, 1).normalize(), r / Math.sin(tcam.fov * Math.PI / 360) * 1.05);
   tcam.lookAt(c); tr.render(ts, tcam);
-  const url = tr.domElement.toDataURL('image/png'); ts.remove(g);
-  thumbCache.set(k, url); return url;
+  const url = tr.domElement.toDataURL('image/png'); ts.remove(g); thumbCache.set(k, url); return url;
 }
-async function snapshotOf(list) {            // [{p,qty}]
-  const out = []; const m = new Map();
-  list.forEach(p => { const k = partKey(p); if (!m.has(k)) { const e = { p, qty: 0 }; m.set(k, e); out.push(e); } m.get(k).qty++; });
+async function snapshotOf(list) {
+  const out = [], m = new Map();
+  list.forEach(p => { const k = partKey(p); if (!m.has(k)) { const e = { p, k, qty: 0 }; m.set(k, e); out.push(e); } m.get(k).qty++; });
   for (const e of out) e.img = await thumb(e.p);
   return out;
 }
+const sr = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); sr.setSize(700, 700, false); sr.setClearColor(0xfbf8f0);
+const ss = new THREE.Scene(); ss.background = new THREE.Color(0xfbf8f0);
+ss.add(new THREE.HemisphereLight(0xffffff, 0x888899, 1.6)); const sl = new THREE.DirectionalLight(0xffffff, 2.2); sl.position.set(6, 10, 8); ss.add(sl);
+const sg = new THREE.Group(); sg.rotation.x = Math.PI; sg.scale.setScalar(SCALE); ss.add(sg);
+const scam = new THREE.PerspectiveCamera(30, 1, 0.1, 100); fit(scam, 1);
+const stepImgs = new Map();
+function stepImage(si) {
+  if (stepImgs.has(si)) return stepImgs.get(si);
+  [...sg.children].forEach(c => sg.remove(c));
+  objs.forEach(p => { if (p.step <= si) { const o = p.obj.clone(); o.position.set(0, 0, 0); sg.add(o); } });
+  sr.render(ss, scam); const u = sr.domElement.toDataURL('image/jpeg', .9); stepImgs.set(si, u); return u;
+}
+{ [...sg.children].forEach(c => sg.remove(c)); objs.forEach(p => sg.add(p.obj.clone())); sr.render(ss, scam); $('cover').src = sr.domElement.toDataURL('image/jpeg', .9); }
 
-/* kapak: tüm model */
-{ const g = new THREE.Group(); objs.forEach(p => g.add(p.obj.clone())); g.rotation.x = Math.PI; g.scale.setScalar(SCALE); ts.add(g);
-  tr.setSize(480, 480, false);
-  tcam.position.copy(center).addScaledVector(camDir, radius / Math.sin(tcam.fov * Math.PI / 360) * 1.05); tcam.lookAt(center);
-  tr.render(ts, tcam); $('cover').src = tr.domElement.toDataURL('image/png'); ts.remove(g); tr.setSize(160, 160, false); }
-
-/* ---------- Sahne geçişleri ---------- */
-const show = id => { document.querySelectorAll('.scene').forEach(s => s.classList.toggle('on', s.id === id)); };
+/* ---------- Akış: kutu → poşet → kase ---------- */
+const show = id => document.querySelectorAll('.scene').forEach(s => s.classList.toggle('on', s.id === id));
 const doneBags = new Set();
-let curBag = 0, curStepInBag = 0, stepNo = 0, placed = 0, busy = false;
+let curBag = 0, stepIdx = 0, remaining = {}, hintOn = false, bookStep = 0, bookBusy = false;
+const curStep = () => bags[curBag].steps[stepIdx];
 
 show('sBox');
-$('openBox').onclick = $('box').onclick = async () => {
+const openBox = async () => {
   if ($('box').classList.contains('open')) return;
-  $('box').classList.add('open'); $('openBox').disabled = true;
-  $('boxmsg').textContent = 'Kutu açıldı. Numaralı poşetler çıkıyor…';
-  await sleep(1500); buildBags(); show('sBags');
+  $('box').classList.add('open'); $('openBox').disabled = true; $('boxmsg').textContent = 'Kutu açıldı. Numaralı poşetler çıkıyor…';
+  await sleep(1500); await buildBags(); show('sBags');
 };
+$('openBox').onclick = openBox; $('lid').onclick = openBox;
 
 async function buildBags() {
   const row = $('bagrow'); row.innerHTML = '';
   for (let b = 0; b < bags.length; b++) {
-    const list = bags[b].steps.flatMap(i => steps[i]);
-    const snap = await snapshotOf(list);
+    const snap = await snapshotOf(bags[b].steps.flatMap(i => steps[i]));
     const el = document.createElement('div'); el.className = 'bag' + (doneBags.has(b) ? ' done' : '');
-    el.innerHTML = `<div class="top"></div><div class="body">${snap.slice(0, 9).map(e => `<img src="${e.img}">`).join('')}</div><div class="num">${b + 1}</div>`;
-    el.onclick = () => openBag(b, el, snap);
-    row.appendChild(el);
+    el.innerHTML = `<div class="tp"></div><div class="body">${snap.slice(0, 9).map(e => `<img src="${e.img}">`).join('')}</div><div class="num">${b + 1}</div>`;
+    el.onclick = () => openBag(b, el, snap); row.appendChild(el);
   }
 }
-
 async function openBag(b, el, snap) {
   curBag = b; el.classList.add('opening'); await sleep(1100);
-  show('sBowl'); const fill = $('fill'); fill.innerHTML = '';
+  show('sBowl'); const fill = $('fill'); fill.innerHTML = ''; $('toBuild').disabled = true;
   $('bowlmsg').textContent = `Poşet ${b + 1} kasenin içine boşaltılıyor…`;
-  $('toBook').disabled = true;
   const pr = $('pouring'); pr.style.opacity = 1; pr.style.transform = 'translateX(-50%) rotate(150deg)';
   await sleep(100); pr.style.transform = 'translateX(-50%) rotate(170deg) translateY(-30px)';
-  for (let i = 0; i < snap.length; i++) {
-    const c = document.createElement('div'); c.className = 'chip'; c.style.animationDelay = (i * 0.12) + 's';
-    c.innerHTML = `<img src="${snap[i].img}"><i>×${snap[i].qty}</i>`; fill.appendChild(c);
-  }
+  snap.forEach((e, i) => { const c = document.createElement('div'); c.className = 'chipd'; c.style.animationDelay = (i * 0.12) + 's';
+    c.innerHTML = `<img src="${e.img}"><i>×${e.qty}</i>`; fill.appendChild(c); });
   await sleep(snap.length * 120 + 700); pr.style.opacity = 0;
-  $('bowlmsg').textContent = `Poşet ${b + 1}: ${snap.reduce((a, e) => a + e.qty, 0)} parça kasede. Kitapçığı aç.`;
-  $('toBook').disabled = false;
+  $('bowlmsg').textContent = `Poşet ${b + 1}: ${snap.reduce((a, e) => a + e.qty, 0)} parça kasede.`;
+  $('toBuild').disabled = false;
 }
-
-$('toBook').onclick = async () => {
-  show('sBook'); curStepInBag = 0; await gotoStep(bags[curBag].steps[0], true);
-};
-
-/* ---------- Kitapçık ---------- */
-let calloutData = [];
-async function setLeft(si) {
-  stepNo = si;
-  $('stepno').textContent = si + 1;
-  $('pnl').textContent = `Sayfa ${si * 2 + 2}`; $('pnr').textContent = `Sayfa ${si * 2 + 3}`;
-  calloutData = await snapshotOf(steps[si]);
-  renderCallout();
-}
-function renderCallout() {
-  const used = {}; steps[stepNo].slice(0, placed).forEach(p => used[partKey(p)] = (used[partKey(p)] || 0) + 1);
-  $('callout').innerHTML = calloutData.map((e, i) => {
-    const left = e.qty - (used[partKey(e.p)] || 0);
-    return `<div class="cell${left <= 0 ? ' gone' : ''}" data-k="${partKey(e.p)}"><img src="${e.img}"><b>${e.qty}×</b><small>${e.p.file.replace(/\.dat$/i, '')}</small></div>`;
-  }).join('');
-  $('callout').querySelectorAll('.cell').forEach(c => c.onclick = () => placeNext(c.dataset.k));
-  $('prog').textContent = `Poşet ${curBag + 1} · Adım ${stepNo + 1}/${steps.length} · ${placed}/${steps[stepNo].length} parça`;
-  $('placeBtn').disabled = placed >= steps[stepNo].length;
-}
-function setSceneTo(si, count) {          // adım si'ye kadar tamamı + o adımda count parça
+$('toBuild').onclick = async () => {
+  remaining = {}; (await snapshotOf(bags[curBag].steps.flatMap(i => steps[i]))).forEach(e => remaining[e.k] = e.qty);
+  stepIdx = 0; bookStep = curStep();
   [...root.children].forEach(c => root.remove(c));
-  objs.forEach(p => { if (p.step < si || (p.step === si && steps[si].indexOf(p) < count)) { p.obj.position.y = 0; root.add(p.obj); } });
-  // offset sıfırlama için pozisyon korunur (LDraw matrisi alt gruptadır)
-}
-const baseY = new Map();
-async function gotoStep(si, instant) {
-  placed = 0; await setLeft(si); setSceneTo(si, 0); render();
-}
-async function placeNext(key) {
-  if (busy) return;
-  const list = steps[stepNo]; if (placed >= list.length) return;
-  let idx = key ? list.findIndex((p, i) => i >= placed && partKey(p) === key) : placed;
-  if (idx < 0) return;
-  if (idx !== placed) { [list[placed], list[idx]] = [list[idx], list[placed]]; }
-  const p = list[placed]; busy = true;
-  const o = p.obj; root.add(o);
-  const y0 = o.position.y; const from = -260; const T = 650, t0 = performance.now();
-  await new Promise(res => {
-    const tick = now => { const k = Math.min(1, (now - t0) / T); o.position.y = y0 + from * (1 - ease(k)); render(); k < 1 ? requestAnimationFrame(tick) : res(); };
-    requestAnimationFrame(tick);
+  objs.forEach(p => { p.done = p.step < bags[curBag].steps[0]; if (p.done) { p.obj.position.set(0, 0, 0); root.add(p.obj); } });
+  await buildTray(); show('sBuild'); $('hintBtn').style.display = $('bookBtn').style.display = ''; resize(); refreshUI();
+};
+
+/* ---------- Kase (yapım ekranı) ---------- */
+async function buildTray() {
+  const data = await snapshotOf(bags[curBag].steps.flatMap(i => steps[i]));
+  const t = $('tray'); t.innerHTML = '';
+  data.forEach(e => {
+    const c = document.createElement('div'); c.className = 'chip'; c.dataset.k = e.k;
+    c.innerHTML = `<img src="${e.img}"><b></b><small>${e.p.file.replace(/\.dat$/i, '').replace(/^.* - /, '')}</small>`;
+    c.addEventListener('pointerdown', ev => startDrag(ev, e)); t.appendChild(c);
   });
-  o.position.y = y0; render(); placed++; busy = false; renderCallout();
 }
-$('placeBtn').onclick = () => placeNext();
+$('tray').addEventListener('wheel', e => { if (e.deltaY) { $('tray').scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
 
-async function flip(dir, toStep) {
-  busy = true;
-  const spread = $('spread');
-  const snapR = cv.toDataURL('image/jpeg', .85);
-  const leaf = document.createElement('div'); leaf.className = 'leaf ' + dir;
-  if (dir === 'next') {
-    leaf.innerHTML = `<div class="f"><img src="${snapR}"></div><div class="b"><div style="padding:22px;font-size:64px;font-weight:900;color:#c91a09">${toStep + 1}</div></div>`;
-    spread.appendChild(leaf);
-    placed = 0; await setLeft(toStep); setSceneTo(toStep, 0); render();   // altta yeni sayfa hazır
-    leaf.querySelector('.b').innerHTML = $('spread').children[0].innerHTML;
-    await sleep(30); leaf.style.transform = 'rotateY(-180deg)';
+function refreshUI() {
+  const need = new Set(steps[curStep()].filter(p => !p.done).map(partKey));
+  $('tray').querySelectorAll('.chip').forEach(c => {
+    const left = remaining[c.dataset.k] ?? 0;
+    c.querySelector('b').textContent = left + '×'; c.classList.toggle('zero', left <= 0);
+    c.classList.toggle('need', hintOn && need.has(c.dataset.k) && left > 0);
+  });
+  const left = steps[curStep()].filter(p => !p.done).length;
+  $('stat').textContent = `Poşet ${curBag + 1} · Adım ${curStep() + 1}/${steps.length} · bu adımda ${left} parça kaldı`;
+  [...hintGroup.children].forEach(c => hintGroup.remove(c));
+  if (hintOn) steps[curStep()].filter(p => !p.done).forEach(p => {
+    const g = p.obj.clone(); g.position.set(0, 0, 0);
+    g.traverse(m => { if (m.isLineSegments) m.visible = false; else if (m.isMesh) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = .28; m.material.depthWrite = false; } });
+    hintGroup.add(g);
+  });
+}
+$('hintBtn').onclick = () => { hintOn = !hintOn; $('hintBtn').classList.toggle('on', hintOn); refreshUI(); };
+
+/* ---------- Sürükle-bırak ---------- */
+const ghost = $('ghost'), ray = new THREE.Raycaster(), plane = new THREE.Plane(), pt = new THREE.Vector3(), ndc = new THREE.Vector2();
+let drag = null;
+function startDrag(ev, e) {
+  if ((remaining[e.k] ?? 0) <= 0 || !$('sBuild').classList.contains('on') || drag) return;
+  drag = { e, obj: null, cand: null, dist: 1e9, id: ev.pointerId };
+  ghost.src = e.img; ghost.style.display = 'block'; moveGhost(ev); controls.enabled = false;
+  addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); addEventListener('pointercancel', onCancel);
+}
+const moveGhost = ev => { ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px'; };
+function dropObj() { if (drag && drag.obj) { root.remove(drag.obj); drag.obj.position.set(0, 0, 0); drag.obj = null; } }
+function onMove(ev) {
+  if (ev.pointerId !== drag.id) return; moveGhost(ev);
+  const r = cv.getBoundingClientRect();
+  const inside = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+  const cands = steps[curStep()].filter(p => !p.done && partKey(p) === drag.e.k);
+  dropObj(); drag.cand = null; drag.dist = 1e9;
+  if (!inside || !cands.length) { ghost.style.display = 'block'; return; }
+  ndc.set((ev.clientX - r.left) / r.width * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  let best = null, bd = 1e9; cands.forEach(c => { const d = ray.ray.distanceToPoint(c.center); if (d < bd) { bd = d; best = c; } });
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+  plane.setFromNormalAndCoplanarPoint(dir, best.center);
+  if (!ray.ray.intersectPlane(plane, pt)) return;
+  const d = pt.clone().sub(best.center);
+  best.obj.position.set(d.x / SCALE, -d.y / SCALE, -d.z / SCALE); root.add(best.obj);
+  drag.obj = best.obj; drag.cand = best; drag.dist = d.length(); ghost.style.display = 'none';
+}
+async function onUp(ev) {
+  if (ev.pointerId !== drag.id) return; cleanupListeners();
+  const d = drag; drag = null; ghost.style.display = 'none'; controls.enabled = true;
+  if (d.cand && d.dist < SNAP) {
+    const o = d.obj, p0 = o.position.clone(), t0 = performance.now();
+    await new Promise(res => { const tick = n => { const k = Math.min(1, (n - t0) / 160); o.position.copy(p0).multiplyScalar(1 - ease(k)); k < 1 ? requestAnimationFrame(tick) : res(); }; requestAnimationFrame(tick); });
+    o.position.set(0, 0, 0); d.cand.done = true; remaining[d.e.k]--;
+    refreshUI(); await checkStep();
   } else {
-    const oldLeft = spread.children[0].cloneNode(true);
-    leaf.innerHTML = `<div class="f"></div><div class="b"></div>`; leaf.querySelector('.f').appendChild(oldLeft);
-    oldLeft.style.cssText = 'position:absolute;inset:0'; spread.appendChild(leaf);
-    placed = 0; await setLeft(toStep); setSceneTo(toStep, steps[toStep].length); placed = steps[toStep].length; renderCallout(); render();
-    leaf.querySelector('.b').innerHTML = `<img src="${cv.toDataURL('image/jpeg', .85)}">`;
-    setSceneTo(toStep, steps[toStep].length);
-    await sleep(30); leaf.style.transform = 'rotateY(180deg)';
+    if (d.obj) { root.remove(d.obj); d.obj.position.set(0, 0, 0); }
+    if (ev.clientY <= cv.getBoundingClientRect().bottom) toast(d.cand ? 'Parça tam yerine oturmadı. Kitapçığa bak, daha yakına bırak.' : 'Bu parça şu an gerekmiyor. Kitapçığı kontrol et.');
   }
-  await sleep(950); leaf.remove(); busy = false; renderCallout();
 }
-$('nextBtn').onclick = async () => {
-  if (busy) return;
-  if (placed < steps[stepNo].length) { $('prog').textContent = 'Önce bu adımın parçalarını yerleştir.'; return; }
-  const bs = bags[curBag].steps, pos = bs.indexOf(stepNo);
-  if (pos < bs.length - 1) return flip('next', bs[pos + 1]);
-  doneBags.add(curBag);
-  if (doneBags.size === bags.length) { show('sBags'); document.querySelector('#sBags .msg').textContent = '🎉 Model tamamlandı!'; buildBags(); setFinal(); }
-  else { document.querySelector('#sBags .msg').textContent = `Poşet ${curBag + 1} bitti. Sıradaki poşeti aç.`; show('sBags'); buildBags(); }
-};
-$('prevBtn').onclick = () => {
-  if (busy) return; const bs = bags[curBag].steps, pos = bs.indexOf(stepNo);
-  if (pos > 0) flip('prev', bs[pos - 1]);
-};
-function setFinal() { const m = document.querySelector('#sBags .bagrow'); m.innerHTML = `<img src="${$('cover').src}" style="width:340px">`; }
-addEventListener('keydown', e => { if (!$('sBook').classList.contains('on')) return;
-  if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); placed < steps[stepNo].length ? placeNext() : $('nextBtn').click(); }
-  if (e.key === 'ArrowRight') $('nextBtn').click(); if (e.key === 'ArrowLeft') $('prevBtn').click(); });
+function onCancel(ev) { if (!drag || ev.pointerId !== drag.id) return; cleanupListeners(); dropObj(); drag = null; ghost.style.display = 'none'; controls.enabled = true; }
+function cleanupListeners() { removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onCancel); }
 
-new ResizeObserver(resize).observe($('spread'));
-resize();
-window.__booklet = { steps: steps.length, bags: bags.length, parts: totalParts };
+async function checkStep() {
+  if (steps[curStep()].some(p => !p.done)) return;
+  if (stepIdx < bags[curBag].steps.length - 1) {
+    toast(`Adım ${curStep() + 1} tamam ✓ Kitapçıkta sıradaki sayfaya bak.`); stepIdx++;
+    if (!$('book').classList.contains('on')) bookStep = curStep(); refreshUI(); return;
+  }
+  doneBags.add(curBag); toast(`Poşet ${curBag + 1} tamamlandı 🎉`); await sleep(1500);
+  $('hintBtn').style.display = $('bookBtn').style.display = 'none'; closeBook();
+  if (doneBags.size === bags.length) { $('bagmsg').textContent = '🎉 Model tamamlandı!'; $('bagrow').innerHTML = `<img src="${$('cover').src}" style="width:min(340px,80vw)">`; }
+  else { $('bagmsg').textContent = `Poşet ${curBag + 1} bitti. Sıradaki poşeti aç.`; await buildBags(); }
+  show('sBags');
+}
+
+/* ---------- Kitapçık (istediğin an aç/kapa, serbestçe gez) ---------- */
+function leftHTML(si) {
+  const m = new Map(); steps[si].forEach(p => m.set(partKey(p), (m.get(partKey(p)) || 0) + 1));
+  const bagOf = bags.findIndex(b => b.steps.includes(si));
+  return `<div class="stepno">${si + 1}</div><div class="bagno">Poşet ${bagOf + 1}</div><div class="callout">${
+    [...m].map(([k, q]) => `<div class="cell"><img src="${thumbCache.get(k) || ''}"><b>${q}×</b></div>`).join('')}</div><div class="pn">Sayfa ${si * 2 + 2}</div>`;
+}
+const rightHTML = si => `<img class="pic" src="${stepImage(si)}"><div class="pn">Sayfa ${si * 2 + 3}</div>`;
+const setBookText = () => { $('bprog').textContent = `Adım ${bookStep + 1} / ${steps.length}` + (bookStep === curStep() && $('sBuild').classList.contains('on') ? ' (şu anki)' : ''); };
+async function openBook() { await snapshotOf(steps[bookStep]); $('pl').innerHTML = leftHTML(bookStep); $('pr').innerHTML = rightHTML(bookStep); setBookText(); $('book').classList.add('on'); }
+function closeBook() { $('book').classList.remove('on'); }
+$('bookBtn').onclick = () => { if ($('book').classList.contains('on')) closeBook(); else { bookStep = curStep(); openBook(); } };
+$('closeBook').onclick = closeBook;
+async function flip(dir) {
+  const to = bookStep + (dir === 'next' ? 1 : -1);
+  if (bookBusy || to < 0 || to >= steps.length) return; bookBusy = true; await snapshotOf(steps[to]);
+  const spread = $('spread'), leaf = document.createElement('div'); leaf.className = 'leaf ' + dir;
+  if (dir === 'next') {
+    leaf.innerHTML = `<div class="f">${$('pr').innerHTML}</div><div class="b">${leftHTML(to)}</div>`; spread.appendChild(leaf);
+    $('pr').innerHTML = rightHTML(to); await sleep(30); leaf.style.transform = 'rotateY(-180deg)';
+    await sleep(950); $('pl').innerHTML = leftHTML(to);
+  } else {
+    leaf.innerHTML = `<div class="f">${$('pl').innerHTML}</div><div class="b">${rightHTML(to)}</div>`; spread.appendChild(leaf);
+    $('pl').innerHTML = leftHTML(to); await sleep(30); leaf.style.transform = 'rotateY(180deg)';
+    await sleep(950); $('pr').innerHTML = rightHTML(to);
+  }
+  leaf.remove(); bookStep = to; setBookText(); bookBusy = false;
+}
+$('nextBtn').onclick = () => flip('next'); $('prevBtn').onclick = () => flip('prev');
+addEventListener('keydown', e => { if (!$('book').classList.contains('on')) return;
+  if (e.key === 'ArrowRight') flip('next'); if (e.key === 'ArrowLeft') flip('prev'); if (e.key === 'Escape') closeBook(); });
+
+window.__booklet = { steps: steps.length, bags: bags.length, parts: totalParts, steps_data: steps, camera, controls, root, objs };
 </script>
 </body>
 </html>
