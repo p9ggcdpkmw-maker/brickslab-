@@ -435,7 +435,7 @@ function buildUI(){
     btn.onclick = () => {
       document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      btn.dataset.mode === 'guide' ? enterGuide() : enterFree();
+      if (btn.dataset.mode === 'guide') { location.href = './booklet.html'; return; } enterFree();
     };
   });
 

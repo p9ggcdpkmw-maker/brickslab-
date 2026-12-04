@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>BrickLab — Kitapçık Modu</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#1b1f27;color:#222;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  a{color:inherit}
+  .bar{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;gap:10px;align-items:center;
+    padding:8px 14px;background:#0b0e13;color:#c3d0e2;font-size:12px}
+  .bar b{font-size:14px}
+  .bar .sp{flex:1}
+  .bar button,.bar a{background:#151b25;border:1px solid #232c3a;color:#c3d0e2;padding:6px 10px;
+    border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none}
+  #stage{position:fixed;inset:38px 0 0 0;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 30%,#3a4150,#1b1f27 70%)}
+  .scene{display:none;width:100%;height:100%;align-items:center;justify-content:center;flex-direction:column;gap:18px}
+  .scene.on{display:flex}
+  .msg{color:#e8eef6;font-size:14px;text-align:center;min-height:20px}
+  .btn{background:#ffd500;color:#222;border:0;border-radius:10px;padding:10px 20px;font-weight:800;
+    font-size:14px;cursor:pointer;box-shadow:0 4px 0 #b39500}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #b39500}
+  .btn[disabled]{opacity:.4;pointer-events:none}
+
+  /* KUTU */
+  .box{position:relative;width:min(560px,86vw);height:min(340px,52vw);perspective:1400px}
+  .box .base{position:absolute;inset:40px 0 0 0;background:#c91a09;border-radius:6px;
+    box-shadow:0 30px 50px #000a;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .box .base img{width:70%;filter:drop-shadow(0 8px 10px #0006)}
+  .box .inside{position:absolute;inset:44px 10px 0 10px;background:#7a1006;border-radius:4px;
+    display:flex;gap:14px;align-items:center;justify-content:center;opacity:0;transition:opacity .6s .4s}
+  .box .lid{position:absolute;inset:0 0 0 0;background:linear-gradient(#e02a15,#c91a09);border-radius:8px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;
+    transform-origin:50% 100%;transition:transform 1.2s cubic-bezier(.5,0,.2,1),opacity .6s 1s;
+    box-shadow:0 10px 30px #0008;overflow:hidden}
+  .lid img{height:58%;width:auto;filter:drop-shadow(0 10px 12px #0007)}
+  .lid h1{margin:6px 0 0;font-size:24px;letter-spacing:1px}
+  .lid small{opacity:.85}
+  .box.open .lid{transform:translateY(-70px) rotateX(70deg) scale(.96);opacity:0;pointer-events:none}
+  .box.open .inside{opacity:1}
+  .bagrow{display:flex;gap:26px;flex-wrap:wrap;justify-content:center}
+  .bag{position:relative;width:120px;height:150px;cursor:pointer;transition:transform .2s}
+  .bag:hover{transform:translateY(-6px) rotate(-2deg)}
+  .bag .body{position:absolute;inset:14px 0 0 0;border-radius:10px 10px 14px 14px;
+    background:linear-gradient(135deg,#ffffff66,#ffffff1a);border:2px solid #ffffff88;overflow:hidden;
+    display:flex;flex-wrap:wrap;gap:3px;align-content:center;justify-content:center;padding:8px;
+    backdrop-filter:blur(2px)}
+  .bag .body img{width:30px;height:30px;object-fit:contain;opacity:.9}
+  .bag .top{position:absolute;left:0;right:0;top:0;height:20px;background:#ffffff99;
+    clip-path:polygon(0 100%,5% 0,10% 100%,15% 0,20% 100%,25% 0,30% 100%,35% 0,40% 100%,45% 0,50% 100%,55% 0,60% 100%,65% 0,70% 100%,75% 0,80% 100%,85% 0,90% 100%,95% 0,100% 100%);
+    transition:transform .8s,opacity .8s}
+  .bag .num{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);background:#ffd500;
+    border-radius:99px;width:30px;height:30px;line-height:30px;text-align:center;font-weight:800}
+  .bag.done{opacity:.35;pointer-events:none}
+  .bag.opening{animation:shake .5s 2}
+  .bag.opening .top{transform:translateY(-40px) rotate(-14deg);opacity:0}
+  @keyframes shake{25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
+
+  /* KASE */
+  .bowlwrap{position:relative;width:min(680px,92vw);height:340px}
+  .bowl{position:absolute;left:0;right:0;bottom:0;height:260px;background:linear-gradient(#e9eef5,#b9c2cf);
+    border-radius:0 0 340px 340px/0 0 240px 240px;box-shadow:inset 0 14px 30px #0006,0 20px 30px #000a;overflow:hidden}
+  .bowl .fill{position:absolute;inset:18px 30px 24px;display:flex;flex-wrap:wrap;gap:6px;
+    align-content:flex-end;justify-content:center}
+  .chip{position:relative;width:52px;height:52px;animation:drop .7s both}
+  .chip img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 3px #0006)}
+  .chip i{position:absolute;right:-2px;bottom:-2px;background:#222;color:#fff;font-style:normal;
+    font-size:11px;font-weight:800;border-radius:99px;padding:1px 6px}
+  @keyframes drop{from{transform:translateY(-260px) rotate(120deg);opacity:0}to{transform:none;opacity:1}}
+  .pouring{position:absolute;left:50%;top:-10px;width:110px;height:130px;transform:translateX(-50%) rotate(150deg);
+    background:linear-gradient(135deg,#ffffff88,#ffffff22);border:2px solid #fff9;border-radius:10px;
+    transition:transform 1s,opacity .8s .8s}
+
+  /* KİTAPÇIK */
+  .spread{position:relative;display:grid;grid-template-columns:1fr 1fr;width:min(1100px,96vw);
+    height:min(640px,calc(100vh - 140px));perspective:2600px;background:#d8d2c4;
+    border-radius:6px;box-shadow:0 30px 70px #000c}
+  .spread:before{content:"";position:absolute;left:50%;top:0;bottom:0;width:30px;transform:translateX(-50%);
+    background:linear-gradient(90deg,#0000,#0003 45%,#0005 50%,#0003 55%,#0000);z-index:5;pointer-events:none}
+  .page{position:relative;background:#fbf8f0;overflow:hidden}
+  .page.l{border-radius:6px 0 0 6px;background:linear-gradient(90deg,#fbf8f0 85%,#e6e0d2)}
+  .page.r{border-radius:0 6px 6px 0;background:linear-gradient(270deg,#fbf8f0 85%,#e6e0d2)}
+  .stepno{position:absolute;left:22px;top:12px;font-size:64px;font-weight:900;color:#c91a09;line-height:1}
+  .pn{position:absolute;bottom:8px;font-size:11px;color:#777}
+  .page.l .pn{left:18px}.page.r .pn{right:18px}
+  .callout{position:absolute;left:22px;right:22px;top:100px;bottom:50px;display:flex;flex-wrap:wrap;
+    gap:14px;align-content:flex-start}
+  .callout .cell{position:relative;width:110px;border:2px solid #222;border-radius:10px;background:#fff;
+    padding:6px 4px 4px;text-align:center;cursor:pointer;transition:.15s}
+  .callout .cell:hover{background:#fff3b0}
+  .callout .cell img{width:84px;height:84px;object-fit:contain}
+  .callout .cell b{display:block;font-size:18px}
+  .callout .cell.gone{opacity:.25;text-decoration:line-through;pointer-events:none}
+  .callout .cell small{display:block;font-size:10px;color:#666}
+  #cv{position:absolute;inset:0;width:100%;height:100%}
+  .hintbar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:11px;color:#666;
+    white-space:nowrap}
+  .leaf{position:absolute;top:0;bottom:0;width:50%;transform-style:preserve-3d;z-index:6;pointer-events:none;
+    transition:transform .9s cubic-bezier(.45,.05,.3,1)}
+  .leaf.next{left:50%;transform-origin:left center}
+  .leaf.prev{left:0;transform-origin:right center}
+  .leaf .f,.leaf .b{position:absolute;inset:0;backface-visibility:hidden;overflow:hidden;background:#fbf8f0}
+  .leaf .b{transform:rotateY(180deg)}
+  .leaf .f img,.leaf .b img{width:100%;height:100%;object-fit:cover}
+  .leaf .f:after,.leaf .b:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0003,#0000 40%)}
+  .ctrl{display:flex;gap:10px;align-items:center}
+  .ctrl .btn.sec{background:#e8eef6;box-shadow:0 4px 0 #8b9cb3}
+  #prog{color:#c3d0e2;font-size:12px;min-width:150px;text-align:center}
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>🧱 BrickLab · Kitapçık Modu</b><span id="setname"></span>
+  <span class="sp"></span>
+  <a href="index.html">← Serbest Mod</a>
+</div>
+
+<div id="stage">
+  <div class="scene on" id="sLoad"><div class="msg" id="loadmsg">Model ve parçalar yükleniyor…</div></div>
+
+  <div class="scene" id="sBox">
+    <div class="box" id="box">
+      <div class="base"><div class="inside" id="inside"></div></div>
+      <div class="lid"><img id="cover" alt=""><h1 id="boxtitle"></h1><small id="boxsub"></small></div>
+    </div>
+    <div class="msg" id="boxmsg">Kutuyu açmak için tıkla.</div>
+    <button class="btn" id="openBox">Kutuyu aç</button>
+  </div>
+
+  <div class="scene" id="sBags">
+    <div class="msg">Sıradaki poşeti seç ve aç.</div>
+    <div class="bagrow" id="bagrow"></div>
+  </div>
+
+  <div class="scene" id="sBowl">
+    <div class="msg" id="bowlmsg"></div>
+    <div class="bowlwrap"><div class="pouring" id="pouring"></div><div class="bowl"><div class="fill" id="fill"></div></div></div>
+    <button class="btn" id="toBook" disabled>Kitapçığı aç</button>
+  </div>
+
+  <div class="scene" id="sBook">
+    <div class="spread" id="spread">
+      <div class="page l"><div class="stepno" id="stepno"></div><div class="callout" id="callout"></div><div class="pn" id="pnl"></div></div>
+      <div class="page r"><canvas id="cv"></canvas><div class="pn" id="pnr"></div></div>
+    </div>
+    <div class="ctrl">
+      <button class="btn sec" id="prevBtn">◀ Önceki sayfa</button>
+      <span id="prog"></span>
+      <button class="btn" id="placeBtn">Parçayı yerleştir</button>
+      <button class="btn sec" id="nextBtn">Sonraki sayfa ▶</button>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { LDrawLoader } from 'three/addons/loaders/LDrawLoader.js';
+
+const MODEL = new URLSearchParams(location.search).get('model') || '6650-1';
+const SCALE = 0.02;
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const ease = t => 1 - Math.pow(1 - t, 3);
+
+/* ---------- MPD ayrıştırma: ana dosya adımları ---------- */
+const text = await (await fetch(`./models/${MODEL}.mpd`)).text();
+const lines = text.split(/\r?\n/);
+const fileIdx = lines.map((l, i) => l.startsWith('0 FILE ') ? i : -1).filter(i => i >= 0);
+const subfiles = lines.slice(fileIdx[1] ?? lines.length).join('\n');         // gömülü alt modeller
+const mainEnd = fileIdx[1] ?? lines.length;
+const title = (lines[fileIdx[0]].slice(7).replace(/\.ldr$/i, '').replace(/^\d+-?\d*\s*-\s*/, '')) || MODEL;
+$('setname').textContent = '· ' + MODEL + ' ' + title;
+$('boxtitle').textContent = title; $('boxsub').textContent = `${MODEL} · yapım kitapçığı`;
+
+const steps = [[]];
+for (let i = fileIdx[0] + 1; i < mainEnd; i++) {
+  const l = lines[i].trim();
+  if (/^0\s+STEP/i.test(l)) { if (steps[steps.length - 1].length) steps.push([]); }
+  else if (l.startsWith('1 ')) {
+    const t = l.split(/\s+/); const f = l.split(/\s+/).slice(0, 14).join(' ');
+    const file = l.replace(/^(\S+\s+){14}/, '');
+    steps[steps.length - 1].push({ color: +t[1], pos: t.slice(2, 5).map(Number), mat: t.slice(5, 14).map(Number), file, raw: l });
+  }
+}
+if (!steps[steps.length - 1].length) steps.pop();
+
+/* poşet = ardışık adımların gruplanması (~eşit parça sayısı) */
+const totalParts = steps.flat().length;
+const BAGS = Math.max(1, Math.min(4, Math.round(steps.length / 3)));
+const bags = Array.from({ length: BAGS }, () => ({ steps: [] }));
+{ let acc = 0, b = 0;
+  steps.forEach((s, i) => {
+    bags[b].steps.push(i); acc += s.length;
+    if (b < BAGS - 1 && acc >= totalParts * (b + 1) / BAGS) b++;
+  });
+}
+
+/* ---------- LDraw yükleme ---------- */
+const loader = new LDrawLoader();
+loader.setPartsLibraryPath('./ldraw/');
+await loader.preloadMaterials('./ldraw/LDConfig.ldr');
+const mpdOf = line => `0 FILE _p.ldr\n${line}\n${subfiles}\n`;
+const parseLine = line => new Promise((res, rej) => loader.parse(mpdOf(line), res, rej));
+
+const partKey = p => p.file + '|' + p.color;
+const ident = p => `1 ${p.color} 0 0 0 1 0 0 0 1 0 0 0 1 ${p.file}`;
+
+const objs = [];   // her parça için Three nesnesi
+for (let si = 0; si < steps.length; si++) for (const p of steps[si]) {
+  p.obj = await parseLine(p.raw); p.step = si; objs.push(p);
+  $('loadmsg').textContent = `Parçalar yükleniyor… ${objs.length}/${totalParts}`;
+}
+
+/* ---------- Sahne ---------- */
+const cv = $('cv');
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xfbf8f0);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x888899, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(6, 10, 8); scene.add(sun);
+const root = new THREE.Group(); root.rotation.x = Math.PI; root.scale.setScalar(SCALE); scene.add(root);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+
+/* tüm model sınırı → sabit kamera */
+const all = new THREE.Group(); objs.forEach(p => all.add(p.obj.clone()));
+all.rotation.x = Math.PI; all.scale.setScalar(SCALE);
+const fullBox = new THREE.Box3().setFromObject(all);
+const center = fullBox.getCenter(new THREE.Vector3());
+const radius = fullBox.getSize(new THREE.Vector3()).length() / 2;
+const camDir = new THREE.Vector3(1, 0.75, 1.1).normalize();
+function resize() {
+  const r = cv.parentElement.getBoundingClientRect();
+  if (!r.width) return;
+  renderer.setSize(r.width, r.height, false);
+  camera.aspect = r.width / r.height;
+  const fov = camera.fov * Math.PI / 180, dist = radius / Math.sin(Math.min(fov / 2, Math.atan(Math.tan(fov / 2) * camera.aspect))) * 0.95;
+  camera.position.copy(center).addScaledVector(camDir, dist); camera.lookAt(center);
+  camera.updateProjectionMatrix(); render();
+}
+const render = () => renderer.render(scene, camera);
+addEventListener('resize', resize);
+
+/* ---------- Küçük resimler ---------- */
+const tr = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+tr.setSize(160, 160, false);
+const ts = new THREE.Scene(); ts.add(new THREE.HemisphereLight(0xffffff, 0x888899, 1.7));
+const tl = new THREE.DirectionalLight(0xffffff, 2); tl.position.set(3, 6, 4); ts.add(tl);
+const tcam = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
+const thumbCache = new Map();
+async function thumb(p) {
+  const k = partKey(p); if (thumbCache.has(k)) return thumbCache.get(k);
+  const o = await parseLine(ident(p));
+  const g = new THREE.Group(); g.add(o); g.rotation.x = Math.PI; g.scale.setScalar(SCALE); ts.add(g);
+  const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
+  tcam.position.copy(c).addScaledVector(new THREE.Vector3(1, 0.8, 1).normalize(), r / Math.sin(tcam.fov * Math.PI / 360) * 1.05);
+  tcam.lookAt(c); tr.render(ts, tcam);
+  const url = tr.domElement.toDataURL('image/png'); ts.remove(g);
+  thumbCache.set(k, url); return url;
+}
+async function snapshotOf(list) {            // [{p,qty}]
+  const out = []; const m = new Map();
+  list.forEach(p => { const k = partKey(p); if (!m.has(k)) { const e = { p, qty: 0 }; m.set(k, e); out.push(e); } m.get(k).qty++; });
+  for (const e of out) e.img = await thumb(e.p);
+  return out;
+}
+
+/* kapak: tüm model */
+{ const g = new THREE.Group(); objs.forEach(p => g.add(p.obj.clone())); g.rotation.x = Math.PI; g.scale.setScalar(SCALE); ts.add(g);
+  tr.setSize(480, 480, false);
+  tcam.position.copy(center).addScaledVector(camDir, radius / Math.sin(tcam.fov * Math.PI / 360) * 1.05); tcam.lookAt(center);
+  tr.render(ts, tcam); $('cover').src = tr.domElement.toDataURL('image/png'); ts.remove(g); tr.setSize(160, 160, false); }
+
+/* ---------- Sahne geçişleri ---------- */
+const show = id => { document.querySelectorAll('.scene').forEach(s => s.classList.toggle('on', s.id === id)); };
+const doneBags = new Set();
+let curBag = 0, curStepInBag = 0, stepNo = 0, placed = 0, busy = false;
+
+show('sBox');
+$('openBox').onclick = $('box').onclick = async () => {
+  if ($('box').classList.contains('open')) return;
+  $('box').classList.add('open'); $('openBox').disabled = true;
+  $('boxmsg').textContent = 'Kutu açıldı. Numaralı poşetler çıkıyor…';
+  await sleep(1500); buildBags(); show('sBags');
+};
+
+async function buildBags() {
+  const row = $('bagrow'); row.innerHTML = '';
+  for (let b = 0; b < bags.length; b++) {
+    const list = bags[b].steps.flatMap(i => steps[i]);
+    const snap = await snapshotOf(list);
+    const el = document.createElement('div'); el.className = 'bag' + (doneBags.has(b) ? ' done' : '');
+    el.innerHTML = `<div class="top"></div><div class="body">${snap.slice(0, 9).map(e => `<img src="${e.img}">`).join('')}</div><div class="num">${b + 1}</div>`;
+    el.onclick = () => openBag(b, el, snap);
+    row.appendChild(el);
+  }
+}
+
+async function openBag(b, el, snap) {
+  curBag = b; el.classList.add('opening'); await sleep(1100);
+  show('sBowl'); const fill = $('fill'); fill.innerHTML = '';
+  $('bowlmsg').textContent = `Poşet ${b + 1} kasenin içine boşaltılıyor…`;
+  $('toBook').disabled = true;
+  const pr = $('pouring'); pr.style.opacity = 1; pr.style.transform = 'translateX(-50%) rotate(150deg)';
+  await sleep(100); pr.style.transform = 'translateX(-50%) rotate(170deg) translateY(-30px)';
+  for (let i = 0; i < snap.length; i++) {
+    const c = document.createElement('div'); c.className = 'chip'; c.style.animationDelay = (i * 0.12) + 's';
+    c.innerHTML = `<img src="${snap[i].img}"><i>×${snap[i].qty}</i>`; fill.appendChild(c);
+  }
+  await sleep(snap.length * 120 + 700); pr.style.opacity = 0;
+  $('bowlmsg').textContent = `Poşet ${b + 1}: ${snap.reduce((a, e) => a + e.qty, 0)} parça kasede. Kitapçığı aç.`;
+  $('toBook').disabled = false;
+}
+
+$('toBook').onclick = async () => {
+  show('sBook'); curStepInBag = 0; await gotoStep(bags[curBag].steps[0], true);
+};
+
+/* ---------- Kitapçık ---------- */
+let calloutData = [];
+async function setLeft(si) {
+  stepNo = si;
+  $('stepno').textContent = si + 1;
+  $('pnl').textContent = `Sayfa ${si * 2 + 2}`; $('pnr').textContent = `Sayfa ${si * 2 + 3}`;
+  calloutData = await snapshotOf(steps[si]);
+  renderCallout();
+}
+function renderCallout() {
+  const used = {}; steps[stepNo].slice(0, placed).forEach(p => used[partKey(p)] = (used[partKey(p)] || 0) + 1);
+  $('callout').innerHTML = calloutData.map((e, i) => {
+    const left = e.qty - (used[partKey(e.p)] || 0);
+    return `<div class="cell${left <= 0 ? ' gone' : ''}" data-k="${partKey(e.p)}"><img src="${e.img}"><b>${e.qty}×</b><small>${e.p.file.replace(/\.dat$/i, '')}</small></div>`;
+  }).join('');
+  $('callout').querySelectorAll('.cell').forEach(c => c.onclick = () => placeNext(c.dataset.k));
+  $('prog').textContent = `Poşet ${curBag + 1} · Adım ${stepNo + 1}/${steps.length} · ${placed}/${steps[stepNo].length} parça`;
+  $('placeBtn').disabled = placed >= steps[stepNo].length;
+}
+function setSceneTo(si, count) {          // adım si'ye kadar tamamı + o adımda count parça
+  [...root.children].forEach(c => root.remove(c));
+  objs.forEach(p => { if (p.step < si || (p.step === si && steps[si].indexOf(p) < count)) { p.obj.position.y = 0; root.add(p.obj); } });
+  // offset sıfırlama için pozisyon korunur (LDraw matrisi alt gruptadır)
+}
+const baseY = new Map();
+async function gotoStep(si, instant) {
+  placed = 0; await setLeft(si); setSceneTo(si, 0); render();
+}
+async function placeNext(key) {
+  if (busy) return;
+  const list = steps[stepNo]; if (placed >= list.length) return;
+  let idx = key ? list.findIndex((p, i) => i >= placed && partKey(p) === key) : placed;
+  if (idx < 0) return;
+  if (idx !== placed) { [list[placed], list[idx]] = [list[idx], list[placed]]; }
+  const p = list[placed]; busy = true;
+  const o = p.obj; root.add(o);
+  const y0 = o.position.y; const from = -260; const T = 650, t0 = performance.now();
+  await new Promise(res => {
+    const tick = now => { const k = Math.min(1, (now - t0) / T); o.position.y = y0 + from * (1 - ease(k)); render(); k < 1 ? requestAnimationFrame(tick) : res(); };
+    requestAnimationFrame(tick);
+  });
+  o.position.y = y0; render(); placed++; busy = false; renderCallout();
+}
+$('placeBtn').onclick = () => placeNext();
+
+async function flip(dir, toStep) {
+  busy = true;
+  const spread = $('spread');
+  const snapR = cv.toDataURL('image/jpeg', .85);
+  const leaf = document.createElement('div'); leaf.className = 'leaf ' + dir;
+  if (dir === 'next') {
+    leaf.innerHTML = `<div class="f"><img src="${snapR}"></div><div class="b"><div style="padding:22px;font-size:64px;font-weight:900;color:#c91a09">${toStep + 1}</div></div>`;
+    spread.appendChild(leaf);
+    placed = 0; await setLeft(toStep); setSceneTo(toStep, 0); render();   // altta yeni sayfa hazır
+    leaf.querySelector('.b').innerHTML = $('spread').children[0].innerHTML;
+    await sleep(30); leaf.style.transform = 'rotateY(-180deg)';
+  } else {
+    const oldLeft = spread.children[0].cloneNode(true);
+    leaf.innerHTML = `<div class="f"></div><div class="b"></div>`; leaf.querySelector('.f').appendChild(oldLeft);
+    oldLeft.style.cssText = 'position:absolute;inset:0'; spread.appendChild(leaf);
+    placed = 0; await setLeft(toStep); setSceneTo(toStep, steps[toStep].length); placed = steps[toStep].length; renderCallout(); render();
+    leaf.querySelector('.b').innerHTML = `<img src="${cv.toDataURL('image/jpeg', .85)}">`;
+    setSceneTo(toStep, steps[toStep].length);
+    await sleep(30); leaf.style.transform = 'rotateY(180deg)';
+  }
+  await sleep(950); leaf.remove(); busy = false; renderCallout();
+}
+$('nextBtn').onclick = async () => {
+  if (busy) return;
+  if (placed < steps[stepNo].length) { $('prog').textContent = 'Önce bu adımın parçalarını yerleştir.'; return; }
+  const bs = bags[curBag].steps, pos = bs.indexOf(stepNo);
+  if (pos < bs.length - 1) return flip('next', bs[pos + 1]);
+  doneBags.add(curBag);
+  if (doneBags.size === bags.length) { show('sBags'); document.querySelector('#sBags .msg').textContent = '🎉 Model tamamlandı!'; buildBags(); setFinal(); }
+  else { document.querySelector('#sBags .msg').textContent = `Poşet ${curBag + 1} bitti. Sıradaki poşeti aç.`; show('sBags'); buildBags(); }
+};
+$('prevBtn').onclick = () => {
+  if (busy) return; const bs = bags[curBag].steps, pos = bs.indexOf(stepNo);
+  if (pos > 0) flip('prev', bs[pos - 1]);
+};
+function setFinal() { const m = document.querySelector('#sBags .bagrow'); m.innerHTML = `<img src="${$('cover').src}" style="width:340px">`; }
+addEventListener('keydown', e => { if (!$('sBook').classList.contains('on')) return;
+  if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); placed < steps[stepNo].length ? placeNext() : $('nextBtn').click(); }
+  if (e.key === 'ArrowRight') $('nextBtn').click(); if (e.key === 'ArrowLeft') $('prevBtn').click(); });
+
+new ResizeObserver(resize).observe($('spread'));
+resize();
+window.__booklet = { steps: steps.length, bags: bags.length, parts: totalParts };
+</script>
+</body>
+</html>
