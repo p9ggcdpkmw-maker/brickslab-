@@ -235,7 +235,7 @@ const root = new THREE.Group(); root.rotation.x = Math.PI; root.scale.setScalar(
 const hintGroup = new THREE.Group(); hintGroup.rotation.x = Math.PI; hintGroup.scale.setScalar(SCALE); scene.add(hintGroup);
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
 const controls = new OrbitControls(camera, cv);
-controls.enableDamping = true; controls.enablePan = false;
+controls.enableDamping = true; controls.enablePan = true;
 
 const objs = [];
 for (let si = 0; si < steps.length; si++) for (const p of steps[si]) {
@@ -338,7 +338,8 @@ $('toBuild').onclick = async () => {
   remaining = {}; (await snapshotOf(bags[curBag].steps.flatMap(i => steps[i]))).forEach(e => remaining[e.k] = e.qty);
   stepIdx = 0; bookStep = curStep();
   [...root.children].forEach(c => root.remove(c));
-  objs.forEach(p => { p.done = p.step < bags[curBag].steps[0]; if (p.done) { p.obj.position.set(0, 0, 0); root.add(p.obj); } });
+  groups = []; objs.forEach(p => { p.done = p.step < bags[curBag].steps[0]; p.group = null; p.obj.position.set(0, 0, 0); });
+  { const prev = objs.filter(p => p.done); if (prev.length) { const g = { parts: prev, off: new THREE.Vector3() }; prev.forEach(p => { p.group = g; root.add(p.obj); }); groups.push(g); } }
   await buildTray(); show('sBuild'); $('hintBtn').style.display = $('bookBtn').style.display = ''; resize(); refreshUI();
 };
 
@@ -362,22 +363,37 @@ function refreshUI() {
     c.classList.toggle('need', hintOn && need.has(c.dataset.k) && left > 0);
   });
   const left = steps[curStep()].filter(p => !p.done).length;
-  $('stat').textContent = `Poşet ${curBag + 1} · Adım ${curStep() + 1}/${steps.length} · bu adımda ${left} parça kaldı`;
+  $('stat').textContent = `Poşet ${curBag + 1} · Adım ${curStep() + 1}/${steps.length} · bu adımda ${left} parça kaldı` + (groups.length > 1 ? ` · ${groups.length} ayrı grup` : '');
   [...hintGroup.children].forEach(c => hintGroup.remove(c));
   if (hintOn) steps[curStep()].filter(p => !p.done).forEach(p => {
-    const g = p.obj.clone(); g.position.set(0, 0, 0);
+    const g = p.obj.clone(), mg = mainGroup(); g.position.set(mg ? mg.off.x / SCALE : 0, 0, mg ? -mg.off.z / SCALE : 0);
     g.traverse(m => { if (m.isLineSegments) m.visible = false; else if (m.isMesh) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = .28; m.material.depthWrite = false; } });
     hintGroup.add(g);
   });
 }
 $('hintBtn').onclick = () => { hintOn = !hintOn; $('hintBtn').classList.toggle('on', hintOn); refreshUI(); };
 
-/* ---------- Sürükle-bırak ---------- */
+/* ---------- Serbest yerleştirme: parçalar gruplar halinde, ekranın her yerinde ---------- */
+let groups = [];
+const objPart = new Map(); objs.forEach(p => objPart.set(p.obj, p));
+const mainGroup = () => groups.reduce((a, g) => (!a || g.parts.length > a.parts.length) ? g : a, null);
+const applyOff = g => g.parts.forEach(p => p.obj.position.set(g.off.x / SCALE, 0, -g.off.z / SCALE));
+const hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+function nearestGroup(off, except) { let b = null, bd = 1e9; groups.forEach(g => { if (g === except) return; const d = hd(g.off, off); if (d < bd) { bd = d; b = g; } }); return { g: b, d: bd }; }
+function mergeInto(a, b) { a.parts.forEach(p => { p.group = b; b.parts.push(p); }); groups = groups.filter(x => x !== a); applyOff(b); }
 const ghost = $('ghost'), ray = new THREE.Raycaster(), plane = new THREE.Plane(), pt = new THREE.Vector3(), ndc = new THREE.Vector2();
+function pointerOnPlane(ev, y, out) {
+  const r = cv.getBoundingClientRect(); ndc.set((ev.clientX - r.left) / r.width * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera); plane.set(new THREE.Vector3(0, 1, 0), -y); return !!ray.ray.intersectPlane(plane, out);
+}
+const tween = (g, to) => new Promise(res => { const from = g.off.clone(), t0 = performance.now();
+  const tick = n => { const k = Math.min(1, (n - t0) / 160); g.off.copy(from).lerp(to, ease(k)); applyOff(g); k < 1 ? requestAnimationFrame(tick) : res(); }; requestAnimationFrame(tick); });
+
+/* kasedeki parçayı sürükle → sahnede istediğin yere bırak */
 let drag = null;
 function startDrag(ev, e) {
-  if ((remaining[e.k] ?? 0) <= 0 || !$('sBuild').classList.contains('on') || drag) return;
-  drag = { e, obj: null, cand: null, dist: 1e9, id: ev.pointerId };
+  if ((remaining[e.k] ?? 0) <= 0 || !$('sBuild').classList.contains('on') || drag || grab) return;
+  drag = { e, obj: null, cand: null, off: null, snapG: null, id: ev.pointerId };
   ghost.src = e.img; ghost.style.display = 'block'; moveGhost(ev); controls.enabled = false;
   addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); addEventListener('pointercancel', onCancel);
 }
@@ -388,36 +404,62 @@ function onMove(ev) {
   const r = cv.getBoundingClientRect();
   const inside = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
   const cands = steps[curStep()].filter(p => !p.done && partKey(p) === drag.e.k);
-  dropObj(); drag.cand = null; drag.dist = 1e9;
+  dropObj(); drag.cand = null; drag.snapG = null;
   if (!inside || !cands.length) { ghost.style.display = 'block'; return; }
-  ndc.set((ev.clientX - r.left) / r.width * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
-  ray.setFromCamera(ndc, camera);
-  let best = null, bd = 1e9; cands.forEach(c => { const d = ray.ray.distanceToPoint(c.center); if (d < bd) { bd = d; best = c; } });
-  const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
-  plane.setFromNormalAndCoplanarPoint(dir, best.center);
-  if (!ray.ray.intersectPlane(plane, pt)) return;
-  const d = pt.clone().sub(best.center);
-  best.obj.position.set(d.x / SCALE, -d.y / SCALE, -d.z / SCALE); root.add(best.obj);
-  drag.obj = best.obj; drag.cand = best; drag.dist = d.length(); ghost.style.display = 'none';
+  let best = null;
+  cands.forEach(c => {
+    if (!pointerOnPlane(ev, c.center.y, pt)) return;
+    const off = new THREE.Vector3(pt.x - c.center.x, 0, pt.z - c.center.z), n = nearestGroup(off);
+    const score = n.g ? n.d : 0; if (!best || score < best.score) best = { c, off, n, score };
+  });
+  if (!best) return;
+  let off = best.off; if (best.n.g && best.n.d < SNAP) { off = best.n.g.off.clone(); drag.snapG = best.n.g; }
+  best.c.obj.position.set(off.x / SCALE, 0, -off.z / SCALE); root.add(best.c.obj);
+  drag.obj = best.c.obj; drag.cand = best.c; drag.off = off; ghost.style.display = 'none';
 }
 async function onUp(ev) {
   if (ev.pointerId !== drag.id) return; cleanupListeners();
   const d = drag; drag = null; ghost.style.display = 'none'; controls.enabled = true;
-  if (d.cand && d.dist < SNAP) {
-    const o = d.obj, p0 = o.position.clone(), t0 = performance.now();
-    await new Promise(res => { const tick = n => { const k = Math.min(1, (n - t0) / 160); o.position.copy(p0).multiplyScalar(1 - ease(k)); k < 1 ? requestAnimationFrame(tick) : res(); }; requestAnimationFrame(tick); });
-    o.position.set(0, 0, 0); d.cand.done = true; remaining[d.e.k]--;
-    refreshUI(); await checkStep();
-  } else {
-    if (d.obj) { root.remove(d.obj); d.obj.position.set(0, 0, 0); }
-    if (ev.clientY <= cv.getBoundingClientRect().bottom) toast(d.cand ? 'Parça tam yerine oturmadı. Kitapçığa bak, daha yakına bırak.' : 'Bu parça şu an gerekmiyor. Kitapçığı kontrol et.');
-  }
+  if (!d.cand) { if (d.obj) { root.remove(d.obj); d.obj.position.set(0, 0, 0); }
+    if (ev.clientY <= cv.getBoundingClientRect().bottom) toast('Bu parça şu an gerekmiyor. Kitapçığı kontrol et.'); return; }
+  const g = { parts: [d.cand], off: d.off.clone() }; d.cand.group = g; d.cand.done = true; groups.push(g); applyOff(g); remaining[d.e.k]--;
+  if (d.snapG) mergeInto(g, d.snapG); else if (groups.length > 1) toast('Parça serbest kaldı. Sürükleyip doğru yerde birleştir.');
+  refreshUI(); await checkStep();
 }
 function onCancel(ev) { if (!drag || ev.pointerId !== drag.id) return; cleanupListeners(); dropObj(); drag = null; ghost.style.display = 'none'; controls.enabled = true; }
 function cleanupListeners() { removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onCancel); }
 
+/* sahnedeki parçaya/gruba dokun → grubu sürükle, başka grubun yanına getirirsen oturur */
+let grab = null;
+cv.addEventListener('pointerdown', ev => {
+  if (drag || grab || !$('sBuild').classList.contains('on')) return;
+  const r = cv.getBoundingClientRect(); ndc.set((ev.clientX - r.left) / r.width * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(root.children, true).find(h => h.object.isMesh); if (!hit) return;
+  let o = hit.object; while (o && !objPart.has(o)) o = o.parent;
+  const p = o && objPart.get(o); if (!p || !p.group) return;
+  if (!pointerOnPlane(ev, hit.point.y, pt)) return;
+  controls.enabled = false;
+  grab = { id: ev.pointerId, g: p.group, y: hit.point.y, start: pt.clone(), off0: p.group.off.clone(), snapG: null };
+  addEventListener('pointermove', gMove); addEventListener('pointerup', gUp); addEventListener('pointercancel', gUp);
+}, { capture: true });
+function gMove(ev) {
+  if (ev.pointerId !== grab.id || !pointerOnPlane(ev, grab.y, pt)) return;
+  const raw = new THREE.Vector3(grab.off0.x + pt.x - grab.start.x, 0, grab.off0.z + pt.z - grab.start.z);
+  const n = nearestGroup(raw, grab.g); grab.snapG = n.g && n.d < SNAP ? n.g : null;
+  grab.g.off.copy(grab.snapG ? grab.snapG.off : raw); applyOff(grab.g);
+}
+async function gUp(ev) {
+  if (ev.pointerId !== grab.id) return;
+  removeEventListener('pointermove', gMove); removeEventListener('pointerup', gUp); removeEventListener('pointercancel', gUp);
+  const g = grab; grab = null; controls.enabled = true;
+  if (g.snapG) { mergeInto(g.g, g.snapG); toast('Birleşti ✓'); }
+  refreshUI(); await checkStep();
+}
+
 async function checkStep() {
   if (steps[curStep()].some(p => !p.done)) return;
+  if (groups.length > 1) { toast('Parçalar kasetten çıktı ama birleşmedi. Gruplari sürükleyip doğru yerde birleştir.'); return; }
   if (stepIdx < bags[curBag].steps.length - 1) {
     toast(`Adım ${curStep() + 1} tamam ✓ Kitapçıkta sıradaki sayfaya bak.`); stepIdx++;
     if (!$('book').classList.contains('on')) bookStep = curStep(); refreshUI(); return;
